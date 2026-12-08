@@ -1,0 +1,345 @@
+[remap]
+
+importer="scene"
+importer_version=1
+type="PackedScene"
+uid="uid://cadbjqpgeb4uc"
+path="res://.godot/imported/pirate-ship-kit-export.glb-3c5022dc47a2b6e6a919a2699325fb2f.scn"
+
+[deps]
+
+source_file="res://assets/ship/pirate-ship-kit-export.glb"
+dest_files=["res://.godot/imported/pirate-ship-kit-export.glb-3c5022dc47a2b6e6a919a2699325fb2f.scn"]
+
+[params]
+
+nodes/root_type=""
+nodes/root_name=""
+nodes/root_script=null
+mesh_library/use_node_names_as_mesh_names=false
+array_mesh/deduplicate_surfaces=true
+nodes/apply_root_scale=true
+nodes/root_scale=1.0
+nodes/import_as_skeleton_bones=false
+nodes/use_name_suffixes=true
+nodes/use_node_type_suffixes=true
+meshes/ensure_tangents=true
+meshes/generate_lods=true
+meshes/create_shadow_meshes=true
+meshes/light_baking=1
+meshes/lightmap_texel_size=0.2
+meshes/force_disable_compression=false
+skins/use_named_skins=true
+animation/import=true
+animation/fps=30
+animation/trimming=false
+animation/remove_immutable_tracks=true
+animation/import_rest_as_RESET=false
+import_script/path=""
+materials/extract=0
+materials/extract_format=0
+materials/extract_path=""
+_subresources={
+"meshes": {
+"pirate-ship-kit_Bowsprit": {
+"generate/lightmap_uv": 0,
+"generate/lods": 0,
+"generate/shadow_meshes": 0,
+"lods/normal_merge_angle": 20.0,
+"save_to_file/enabled": true,
+"save_to_file/fallback_path": "res://assets/ship/meshes/bowsprit.res",
+"save_to_file/path": "uid://n4i6a6jj2hmo"
+},
+"pirate-ship-kit_Cannon Barrel": {
+"generate/lightmap_uv": 0,
+"generate/lods": 0,
+"generate/shadow_meshes": 0,
+"lods/normal_merge_angle": 20.0,
+"save_to_file/enabled": true,
+"save_to_file/fallback_path": "res://assets/ship/meshes/cannon_barrel.res",
+"save_to_file/path": "uid://jsehpu4tm7du"
+},
+"pirate-ship-kit_Cannon Carriage": {
+"generate/lightmap_uv": 0,
+"generate/lods": 0,
+"generate/shadow_meshes": 0,
+"lods/normal_merge_angle": 20.0,
+"save_to_file/enabled": true,
+"save_to_file/fallback_path": "res://assets/ship/meshes/cannon_carriage.res",
+"save_to_file/path": "uid://u7l6perekkw1"
+},
+"pirate-ship-kit_Capstan": {
+"generate/lightmap_uv": 0,
+"generate/lods": 0,
+"generate/shadow_meshes": 0,
+"lods/normal_merge_angle": 20.0,
+"save_to_file/enabled": true,
+"save_to_file/fallback_path": "res://assets/ship/meshes/capstan.res",
+"save_to_file/path": "uid://36g2grbt6sjh"
+},
+"pirate-ship-kit_Capstan Base": {
+"generate/lightmap_uv": 0,
+"generate/lods": 0,
+"generate/shadow_meshes": 0,
+"lods/normal_merge_angle": 20.0,
+"save_to_file/enabled": true,
+"save_to_file/fallback_path": "res://assets/ship/meshes/capstan_base.res",
+"save_to_file/path": "uid://dkdvl784rwcj"
+},
+"pirate-ship-kit_Cargo Barrel": {
+"generate/lightmap_uv": 0,
+"generate/lods": 0,
+"generate/shadow_meshes": 0,
+"lods/normal_merge_angle": 20.0,
+"save_to_file/enabled": true,
+"save_to_file/fallback_path": "res://assets/ship/meshes/cargo_barrel.res",
+"save_to_file/path": "uid://w7jg3uv1hkn3"
+},
+"pirate-ship-kit_Cargo Crate": {
+"generate/lightmap_uv": 0,
+"generate/lods": 0,
+"generate/shadow_meshes": 0,
+"lods/normal_merge_angle": 20.0,
+"save_to_file/enabled": true,
+"save_to_file/fallback_path": "res://assets/ship/meshes/cargo_crate.res",
+"save_to_file/path": "uid://b6o62lr2rbhde"
+},
+"pirate-ship-kit_Fore Sail": {
+"generate/lightmap_uv": 0,
+"generate/lods": 0,
+"generate/shadow_meshes": 0,
+"lods/normal_merge_angle": 20.0,
+"save_to_file/enabled": true,
+"save_to_file/fallback_path": "res://assets/ship/meshes/fore_sail.res",
+"save_to_file/path": "uid://glb5ausfymx5"
+},
+"pirate-ship-kit_Fore Yard": {
+"generate/lightmap_uv": 0,
+"generate/lods": 0,
+"generate/shadow_meshes": 0,
+"lods/normal_merge_angle": 20.0,
+"save_to_file/enabled": true,
+"save_to_file/fallback_path": "res://assets/ship/meshes/fore_yard.res",
+"save_to_file/path": "uid://qyfplueb4pvp"
+},
+"pirate-ship-kit_Foremast": {
+"generate/lightmap_uv": 0,
+"generate/lods": 0,
+"generate/shadow_meshes": 0,
+"lods/normal_merge_angle": 20.0,
+"save_to_file/enabled": true,
+"save_to_file/fallback_path": "res://assets/ship/meshes/foremast.res",
+"save_to_file/path": "uid://bcyvhsuin4vvv"
+},
+"pirate-ship-kit_Hatch Rails": {
+"generate/lightmap_uv": 0,
+"generate/lods": 0,
+"generate/shadow_meshes": 0,
+"lods/normal_merge_angle": 20.0,
+"save_to_file/enabled": true,
+"save_to_file/fallback_path": "res://assets/ship/meshes/hatch_rails.res",
+"save_to_file/path": "uid://bjxdd1yqvn8re"
+},
+"pirate-ship-kit_Helm Deck": {
+"generate/lightmap_uv": 0,
+"generate/lods": 0,
+"generate/shadow_meshes": 0,
+"lods/normal_merge_angle": 20.0,
+"save_to_file/enabled": true,
+"save_to_file/fallback_path": "res://assets/ship/meshes/helm_deck.res",
+"save_to_file/path": "uid://djy7sbdfomwyx"
+},
+"pirate-ship-kit_Helm Rails": {
+"generate/lightmap_uv": 0,
+"generate/lods": 0,
+"generate/shadow_meshes": 0,
+"lods/normal_merge_angle": 20.0,
+"save_to_file/enabled": true,
+"save_to_file/fallback_path": "res://assets/ship/meshes/helm_rails.res",
+"save_to_file/path": "uid://bcein1emcvt68"
+},
+"pirate-ship-kit_Hold Floor": {
+"generate/lightmap_uv": 0,
+"generate/lods": 0,
+"generate/shadow_meshes": 0,
+"lods/normal_merge_angle": 20.0,
+"save_to_file/enabled": true,
+"save_to_file/fallback_path": "res://assets/ship/meshes/hold_floor.res",
+"save_to_file/path": "uid://dpwhagximboqv"
+},
+"pirate-ship-kit_Hold Lantern": {
+"generate/lightmap_uv": 0,
+"generate/lods": 0,
+"generate/shadow_meshes": 0,
+"lods/normal_merge_angle": 20.0,
+"save_to_file/enabled": true,
+"save_to_file/fallback_path": "res://assets/ship/meshes/hold_lantern.res",
+"save_to_file/path": "uid://t1eplg4tsd71"
+},
+"pirate-ship-kit_Hold Stair": {
+"generate/lightmap_uv": 0,
+"generate/lods": 0,
+"generate/shadow_meshes": 0,
+"lods/normal_merge_angle": 20.0,
+"save_to_file/enabled": true,
+"save_to_file/fallback_path": "res://assets/ship/meshes/hold_stair.res",
+"save_to_file/path": "uid://u1srou465n6y"
+},
+"pirate-ship-kit_Hold Walls": {
+"generate/lightmap_uv": 0,
+"generate/lods": 0,
+"generate/shadow_meshes": 0,
+"lods/normal_merge_angle": 20.0,
+"save_to_file/enabled": true,
+"save_to_file/fallback_path": "res://assets/ship/meshes/hold_walls.res",
+"save_to_file/path": "uid://dlct2uvxp4h2l"
+},
+"pirate-ship-kit_Hull and Bulwarks": {
+"generate/lightmap_uv": 0,
+"generate/lods": 0,
+"generate/shadow_meshes": 0,
+"lods/normal_merge_angle": 20.0,
+"save_to_file/enabled": true,
+"save_to_file/fallback_path": "res://assets/ship/meshes/hull_and_bulwarks.res",
+"save_to_file/path": "uid://jsji6oq36mk"
+},
+"pirate-ship-kit_Main Deck": {
+"generate/lightmap_uv": 0,
+"generate/lods": 0,
+"generate/shadow_meshes": 0,
+"lods/normal_merge_angle": 20.0,
+"save_to_file/enabled": true,
+"save_to_file/fallback_path": "res://assets/ship/meshes/main_deck.res",
+"save_to_file/path": "uid://b6lbnvpobxs4t"
+},
+"pirate-ship-kit_Main Sail": {
+"generate/lightmap_uv": 0,
+"generate/lods": 0,
+"generate/shadow_meshes": 0,
+"lods/normal_merge_angle": 20.0,
+"save_to_file/enabled": true,
+"save_to_file/fallback_path": "res://assets/ship/meshes/main_sail.res",
+"save_to_file/path": "uid://c3qrfe75ykh2y"
+},
+"pirate-ship-kit_Main Yard": {
+"generate/lightmap_uv": 0,
+"generate/lods": 0,
+"generate/shadow_meshes": 0,
+"lods/normal_merge_angle": 20.0,
+"save_to_file/enabled": true,
+"save_to_file/fallback_path": "res://assets/ship/meshes/main_yard.res",
+"save_to_file/path": "uid://crxx06fl73k7s"
+},
+"pirate-ship-kit_Mainmast": {
+"generate/lightmap_uv": 0,
+"generate/lods": 0,
+"generate/shadow_meshes": 0,
+"lods/normal_merge_angle": 20.0,
+"save_to_file/enabled": true,
+"save_to_file/fallback_path": "res://assets/ship/meshes/mainmast.res",
+"save_to_file/path": "uid://bhlj25icipod3"
+},
+"pirate-ship-kit_Pennant": {
+"generate/lightmap_uv": 0,
+"generate/lods": 0,
+"generate/shadow_meshes": 0,
+"lods/normal_merge_angle": 20.0,
+"save_to_file/enabled": true,
+"save_to_file/fallback_path": "res://assets/ship/meshes/pennant.res",
+"save_to_file/path": "uid://cgguqxaxsp4ks"
+},
+"pirate-ship-kit_Port Helm Stair": {
+"generate/lightmap_uv": 0,
+"generate/lods": 0,
+"generate/shadow_meshes": 0,
+"lods/normal_merge_angle": 20.0,
+"save_to_file/enabled": true,
+"save_to_file/fallback_path": "res://assets/ship/meshes/port_helm_stair.res",
+"save_to_file/path": "uid://bkfh7n18lg764"
+},
+"pirate-ship-kit_Port Stern Boarding Ladder": {
+"generate/lightmap_uv": 0,
+"generate/lods": 0,
+"generate/shadow_meshes": 0,
+"lods/normal_merge_angle": 20.0,
+"save_to_file/enabled": true,
+"save_to_file/fallback_path": "res://assets/ship/meshes/port_stern_boarding_ladder.res",
+"save_to_file/path": "uid://bevk5jxg1v6kp"
+},
+"pirate-ship-kit_Rudder": {
+"generate/lightmap_uv": 0,
+"generate/lods": 0,
+"generate/shadow_meshes": 0,
+"lods/normal_merge_angle": 20.0,
+"save_to_file/enabled": true,
+"save_to_file/fallback_path": "res://assets/ship/meshes/rudder.res",
+"save_to_file/path": "uid://stgna86ngwxq"
+},
+"pirate-ship-kit_Starboard Helm Stair": {
+"generate/lightmap_uv": 0,
+"generate/lods": 0,
+"generate/shadow_meshes": 0,
+"lods/normal_merge_angle": 20.0,
+"save_to_file/enabled": true,
+"save_to_file/fallback_path": "res://assets/ship/meshes/starboard_helm_stair.res",
+"save_to_file/path": "uid://d1e11yewy8hsf"
+},
+"pirate-ship-kit_Starboard Stern Boarding Ladder": {
+"generate/lightmap_uv": 0,
+"generate/lods": 0,
+"generate/shadow_meshes": 0,
+"lods/normal_merge_angle": 20.0,
+"save_to_file/enabled": true,
+"save_to_file/fallback_path": "res://assets/ship/meshes/starboard_stern_boarding_ladder.res",
+"save_to_file/path": "uid://c5lfxtsnwp7c8"
+},
+"pirate-ship-kit_Stern Lantern": {
+"generate/lightmap_uv": 0,
+"generate/lods": 0,
+"generate/shadow_meshes": 0,
+"lods/normal_merge_angle": 20.0,
+"save_to_file/enabled": true,
+"save_to_file/fallback_path": "res://assets/ship/meshes/stern_lantern.res",
+"save_to_file/path": "uid://bu2qay120nydo"
+},
+"pirate-ship-kit_Supply Chest": {
+"generate/lightmap_uv": 0,
+"generate/lods": 0,
+"generate/shadow_meshes": 0,
+"lods/normal_merge_angle": 20.0,
+"save_to_file/enabled": true,
+"save_to_file/fallback_path": "res://assets/ship/meshes/supply_chest.res",
+"save_to_file/path": "uid://cr44gcqkqdlmv"
+},
+"pirate-ship-kit_Supply Chest Lid": {
+"generate/lightmap_uv": 0,
+"generate/lods": 0,
+"generate/shadow_meshes": 0,
+"lods/normal_merge_angle": 20.0,
+"save_to_file/enabled": true,
+"save_to_file/fallback_path": "res://assets/ship/meshes/supply_chest_lid.res",
+"save_to_file/path": "uid://bwrqablhs867y"
+},
+"pirate-ship-kit_Wheel": {
+"generate/lightmap_uv": 0,
+"generate/lods": 0,
+"generate/shadow_meshes": 0,
+"lods/normal_merge_angle": 20.0,
+"save_to_file/enabled": true,
+"save_to_file/fallback_path": "res://assets/ship/meshes/wheel.res",
+"save_to_file/path": "uid://bfa4opevnl6ny"
+},
+"pirate-ship-kit_Wheel Pedestal": {
+"generate/lightmap_uv": 0,
+"generate/lods": 0,
+"generate/shadow_meshes": 0,
+"lods/normal_merge_angle": 20.0,
+"save_to_file/enabled": true,
+"save_to_file/fallback_path": "res://assets/ship/meshes/wheel_pedestal.res",
+"save_to_file/path": "uid://c46dtove5vl3f"
+}
+}
+}
+gltf/naming_version=2
+gltf/embedded_image_handling=1
+gltf/texture_map_mode=1

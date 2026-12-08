@@ -1,0 +1,82 @@
+[gd_scene format=3 uid="uid://wxv00h352p1q"]
+
+[ext_resource type="PackedScene" uid="uid://b5vmku83rvju7" path="res://scenes/pirate_ship_kit.tscn" id="1_ig7tw"]
+[ext_resource type="PackedScene" uid="uid://c5rtr3arqwynr" path="res://scenes/player.tscn" id="2_player"]
+[ext_resource type="Script" uid="uid://b3vbda06mqi4b" path="res://scripts/wave_water.gd" id="3_water"]
+[ext_resource type="Shader" uid="uid://chqsex7it3ajv" path="res://shaders/water.gdshader" id="4_water_shader"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_ground"]
+size = Vector3(160.4752, 1, 95.2328)
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_water"]
+resource_local_to_scene = true
+render_priority = 0
+shader = ExtResource("4_water_shader")
+shader_parameter/swell_uv = Vector2(0, 0)
+shader_parameter/wind_wave_uv = Vector2(0, 0)
+shader_parameter/wave_height_scale = 0.0
+shader_parameter/deep_color = Color(0.025, 0.19, 0.26, 1)
+shader_parameter/crest_color = Color(0.11, 0.48, 0.5, 1)
+shader_parameter/grazing_color = Color(0.48, 0.66, 0.72, 1)
+
+[sub_resource type="PlaneMesh" id="PlaneMesh_water"]
+size = Vector2(360, 360)
+subdivide_width = 359
+subdivide_depth = 359
+
+[sub_resource type="Environment" id="Environment_1bvp3"]
+ssr_enabled = true
+ssao_enabled = true
+ssil_enabled = true
+sdfgi_enabled = true
+sdfgi_use_occlusion = true
+sdfgi_cascades = 8
+glow_enabled = true
+volumetric_fog_enabled = true
+volumetric_fog_density = 0.0262
+volumetric_fog_albedo = Color(0.7065144, 0.88323855, 0.920418, 1)
+volumetric_fog_anisotropy = 0.6
+volumetric_fog_length = 1024.0
+
+[sub_resource type="CameraAttributesPhysical" id="CameraAttributesPhysical_ys2em"]
+auto_exposure_enabled = true
+auto_exposure_min_exposure_value = 3.0
+auto_exposure_max_exposure_value = 16.0
+
+[node name="Node3D" type="Node3D" unique_id=36540462]
+
+[node name="DirectionalLight3D" type="DirectionalLight3D" parent="." unique_id=48550772]
+transform = Transform3D(0.8660254, 0.40957603, -0.28678823, 0, 0.57357645, 0.81915206, 0.5, -0.7094065, 0.49673176, 0, 0, 0)
+shadow_enabled = true
+
+[node name="StaticBody3D" type="StaticBody3D" parent="." unique_id=1301774046]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 40.475395, -7.624051, -4.2033157)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="StaticBody3D" unique_id=141067325]
+shape = SubResource("BoxShape3D_ground")
+
+[node name="Water" type="MeshInstance3D" parent="." unique_id=1624443671]
+process_physics_priority = -1
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -1.8, 0)
+material_override = SubResource("ShaderMaterial_water")
+extra_cull_margin = 8.0
+mesh = SubResource("PlaneMesh_water")
+script = ExtResource("3_water")
+wave_height_scale = 10.0
+
+[node name="pirate-ship-kit" parent="." unique_id=51415626 node_paths=PackedStringArray("water") instance=ExtResource("1_ig7tw")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.47096634, -3.60736, -0.3958845)
+axis_lock_linear_x = false
+axis_lock_linear_z = false
+mass = 10000.0
+linear_damp = 0.35
+angular_damp = 0.6
+water = NodePath("../Water")
+
+[node name="Player" parent="." unique_id=564552969 node_paths=PackedStringArray("water") instance=ExtResource("2_player")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.9, -1)
+water = NodePath("../Water")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=1716125307]
+environment = SubResource("Environment_1bvp3")
+camera_attributes = SubResource("CameraAttributesPhysical_ys2em")

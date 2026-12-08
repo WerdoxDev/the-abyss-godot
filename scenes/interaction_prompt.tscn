@@ -1,0 +1,59 @@
+[gd_scene format=3 uid="uid://t2stdjh7u0g3"]
+
+[ext_resource type="Script" uid="uid://ds65qy261gvou" path="res://scripts/interaction_prompt.gd" id="1_prompt"]
+[ext_resource type="Texture2D" uid="uid://cclpp7l2d156p" path="res://assets/ui/kenney_input-prompts_1.5/Keyboard & Mouse/Double/keyboard_e.png" id="2_e"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_prompt"]
+content_margin_left = 3.0
+content_margin_top = 3.0
+content_margin_right = 8.0
+content_margin_bottom = 3.0
+bg_color = Color(0.1, 0.11, 0.11, 0.92)
+corner_radius_top_left = 3
+corner_radius_top_right = 3
+corner_radius_bottom_right = 3
+corner_radius_bottom_left = 3
+
+[node name="InteractionHUD" type="CanvasLayer" unique_id=402914855]
+
+[node name="Prompt" type="Control" parent="." unique_id=1328470981]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("1_prompt")
+
+[node name="LabelAnchor" type="CenterContainer" parent="Prompt" unique_id=50058273]
+layout_mode = 1
+anchors_preset = -1
+anchor_top = 0.65
+anchor_right = 1.0
+anchor_bottom = 0.65
+offset_top = -20.0
+offset_bottom = 20.0
+mouse_filter = 2
+
+[node name="Panel" type="PanelContainer" parent="Prompt/LabelAnchor" unique_id=589546864]
+layout_mode = 2
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_prompt")
+
+[node name="ActionPrompt" type="HBoxContainer" parent="Prompt/LabelAnchor/Panel" unique_id=2140662168]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 5
+
+[node name="InteractKey" type="TextureRect" parent="Prompt/LabelAnchor/Panel/ActionPrompt" unique_id=1868262149]
+custom_minimum_size = Vector2(24, 24)
+layout_mode = 2
+mouse_filter = 2
+texture = ExtResource("2_e")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="ActionLabel" type="Label" parent="Prompt/LabelAnchor/Panel/ActionPrompt" unique_id=263735393]
+layout_mode = 2
+theme_override_font_sizes/font_size = 16
