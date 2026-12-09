@@ -305,11 +305,11 @@ script = ExtResource("water_foam")
 width = 2.0
 strength = 1.0
 
-[node name="WaterWake" type="Marker3D" parent="."]
-position = Vector3(0, 1.3, 15)
+[node name="WaterWake" type="Marker3D" parent="." unique_id=547981208]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.3, 11.5)
 script = ExtResource("water_wake")
-width = 2.75
-strength = 0.95
+width = 4.0
+strength = 0.7
 lifetime = 8.0
 contact_depth = 1.6
 

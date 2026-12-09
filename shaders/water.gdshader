@@ -1,5 +1,7 @@
 shader_type spatial;
-render_mode world_vertex_coords, depth_draw_always;
+// Wave crests must also occlude geometry when seen from below.
+// Screen-space GI can project opaque geometry behind the water onto its surface.
+render_mode world_vertex_coords, depth_draw_always, cull_disabled, ambient_light_disabled;
 
 // Each band alternates between two maps of height, XZ gradient and convergence.
 uniform sampler2D swell_map : hint_default_black, filter_linear, repeat_enable;
@@ -9,7 +11,7 @@ uniform sampler2D wind_wave_alt_map : hint_default_black, filter_linear, repeat_
 uniform vec2 swell_uv;
 uniform vec2 wind_wave_uv;
 uniform float wave_blend = 0.0;
-uniform float water_time = 0.0;
+uniform float water_time = 0.0; // Wrap this on the CPU (e.g. fmod(t, 3600.0)) to avoid float precision loss.
 uniform vec2 wave_slope_variances;
 uniform float wave_height_scale;
 uniform float wave_choppiness = 1.25;
@@ -30,8 +32,6 @@ uniform mat4 world_to_foam[16];
 uniform vec4 foam_profile_bounds[16];
 uniform vec4 foam_spans[16];
 uniform vec2 foam_styles[16];
-uniform vec3 foam_color : source_color = vec3(0.76, 0.89, 0.86);
-uniform float crest_foam_strength : hint_range(0.0, 1.0, 0.01) = 0.78;
 
 uniform int wake_segment_count = 0;
 uniform vec4 wake_bounds;
@@ -41,13 +41,47 @@ uniform vec4 wake_styles[64];
 
 uniform sampler2D refraction_screen : hint_screen_texture, filter_linear, repeat_disable;
 uniform sampler2D refraction_depth : hint_depth_texture, filter_nearest, repeat_disable;
-uniform float refraction_strength : hint_range(0.0, 1.0, 0.01) = 0.65;
 uniform bool screen_reflections_enabled = false;
 
-uniform vec3 deep_color : source_color = vec3(0.035, 0.23, 0.31);
-uniform vec3 crest_color : source_color = vec3(0.11, 0.53, 0.51);
-uniform vec3 grazing_color : source_color = vec3(0.47, 0.67, 0.74);
+group_uniforms Transparency;
+/** Controls how much submerged detail shows through the water. Set to 0 for opaque water. */
+uniform float transparency_strength : hint_range(0.0, 1.0, 0.01) = 1.0;
+/** Camera distances to submerged geometry in metres. X starts the fade, and Y ends it. */
+uniform vec2 see_through_distance = vec2(20.0, 45.0);
+/** Controls the strength and distortion of the image seen through the water. */
+uniform float refraction_strength : hint_range(0.0, 1.0, 0.01) = 0.65;
+/** How quickly visibility drops per metre travelled through the water. */
+uniform float water_absorption : hint_range(0.05, 2.0, 0.01) = 0.5;
+/** Maximum distance in metres that the camera can see through the water itself. */
+uniform float max_see_through : hint_range(1.0, 40.0, 0.1) = 12.0;
+group_uniforms;
+
+uniform int debug_view : hint_enum("Off", "Transmission") = 0;
+
+// ---- Sea of Thieves palette -------------------------------------------------
+uniform vec3 deep_color : source_color = vec3(0.015, 0.16, 0.32);     // troughs / open ocean
+uniform vec3 crest_color : source_color = vec3(0.05, 0.50, 0.60);     // lit wave faces
+uniform vec3 shallow_color : source_color = vec3(0.20, 0.84, 0.76);   // vivid turquoise shallows
+uniform vec3 grazing_color : source_color = vec3(0.55, 0.80, 0.88);   // horizon haze / fresnel tint
+uniform vec3 sss_color : source_color = vec3(0.22, 0.92, 0.66);       // glowing translucent crests
+uniform float shallow_falloff : hint_range(0.05, 3.0, 0.01) = 0.45;   // higher = shallows end sooner
+uniform float shallow_strength : hint_range(0.0, 1.0, 0.01) = 0.85;
+uniform float sss_strength : hint_range(0.0, 3.0, 0.01) = 0.8;
+uniform float sss_power : hint_range(1.0, 12.0, 0.1) = 3.5;
+uniform float ambient_fill : hint_range(0.0, 1.0, 0.01) = 0.40;
 uniform float surface_roughness : hint_range(0.1, 0.45, 0.01) = 0.20;
+uniform float glint_intensity : hint_range(0.0, 4.0, 0.01) = 1.4;
+
+// ---- Foam -------------------------------------------------------------------
+uniform vec3 foam_color : source_color = vec3(0.94, 0.99, 0.98);
+uniform float crest_foam_strength : hint_range(0.0, 1.0, 0.01) = 0.78;
+uniform float foam_edge_softness : hint_range(0.01, 0.4, 0.01) = 0.10;
+// Depth-based foam where water meets beaches, rocks and hulls. Set to 0 if foam sources already cover it.
+uniform float shore_foam_strength : hint_range(0.0, 1.0, 0.01) = 0.8;
+uniform float shore_foam_width : hint_range(0.05, 3.0, 0.01) = 0.7;
+
+// ---- Seabed caustics (drive from your sun: 0 at night / overcast) -----------
+uniform float caustic_strength : hint_range(0.0, 1.0, 0.01) = 0.4;
 
 instance uniform float lod_near_radius = 0.0;
 
@@ -55,11 +89,11 @@ const float WATER_F0 = 0.02;
 const int FOAM_ROW_SAMPLES = 9;
 
 varying vec2 wave_xz;
-varying float wave_height;
 varying vec3 surface_position;
 varying vec3 wave_scale;
 varying vec3 hold_position;
 varying flat vec2 lod_camera_xz;
+// Written once at the end of fragment() and only read in light().
 varying vec3 glint_normal;
 varying float water_coverage;
 varying float glint_strength;
@@ -129,8 +163,7 @@ void vertex() {
 	vec2 offset = (wave_chop_lengths.x * swell.gb + wave_chop_lengths.y * wind_wave.gb) * (wave_choppiness * wave_scale.x);
 	// Limit the shift smoothly in the roughest wave zones.
 	VERTEX.xz += offset / (1.0 + length(offset));
-	wave_height = (swell.r + wind_wave.r) * wave_scale.x;
-	VERTEX.y += wave_height;
+	VERTEX.y += (swell.r + wind_wave.r) * wave_scale.x;
 	surface_position = VERTEX;
 	hold_position = (world_to_hold * vec4(VERTEX, 1.0)).xyz;
 }
@@ -162,6 +195,55 @@ vec2 ripple_slope(vec2 position, mat2 footprint, vec2 wave_vector, float amplitu
 	float resolved = 1.0 - smoothstep(0.65, PI, phase_gradient.x + phase_gradient.y);
 	slope_variance += 0.5 * amplitude * amplitude * (1.0 - resolved * resolved);
 	return (wave_vector / wave_number) * (amplitude * resolved * cos(phase));
+}
+
+// Animated cellular noise. Returns the distances to the nearest and second nearest feature point.
+vec2 worley(vec2 position, float animate) {
+	vec2 cell = floor(position);
+	vec2 local = fract(position);
+	float nearest = 8.0;
+	float second = 8.0;
+	for (int y = -1; y <= 1; y++) {
+		for (int x = -1; x <= 1; x++) {
+			vec2 neighbor = vec2(float(x), float(y));
+			vec2 random = ripple_offset_at_corner(cell + neighbor);
+			vec2 point = neighbor + 0.5 + 0.4 * sin(animate + 6.2831853 * random);
+			vec2 delta = point - local;
+			float distance_squared = dot(delta, delta);
+			if (distance_squared < nearest) {
+				second = nearest;
+				nearest = distance_squared;
+			} else if (distance_squared < second) {
+				second = distance_squared;
+			}
+		}
+	}
+	return sqrt(vec2(nearest, second));
+}
+
+// Stylised lacy foam: bright blobs that break into specks as the foam amount drops.
+float foam_pattern(vec2 position, float distance_to_camera) {
+	float far_fade = 1.0 - smoothstep(60.0, 140.0, distance_to_camera);
+	float fine_fade = 1.0 - smoothstep(25.0, 60.0, distance_to_camera);
+	vec2 large_cells = worley(position * 1.7 + vec2(0.28, -0.19) * water_time, water_time * 0.5);
+	float pattern = 1.0 - large_cells.x;
+	if (fine_fade > 0.0) {
+		vec2 fine_cells = worley(position * 6.5 - vec2(0.43, 0.31) * water_time, water_time * 0.9);
+		pattern = mix(pattern, 0.62 * pattern + 0.38 * (1.0 - fine_cells.x), fine_fade);
+	}
+	// Fade to the mean so distant foam doesn't shimmer.
+	return mix(0.55, pattern, far_fade);
+}
+
+// Two drifting cell webs give the bright wobbling lines you see on a sunlit seabed.
+float caustic_pattern(vec2 position) {
+	mat2 turn = mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8));
+	vec2 first = worley(position * 0.9 + vec2(0.05, 0.03) * water_time, water_time * 0.35);
+	vec2 second = worley(turn * position * 1.25 - vec2(0.04, 0.06) * water_time, -water_time * 0.30);
+	float web_a = 1.0 - smoothstep(0.0, 0.30, first.y - first.x);
+	float web_b = 1.0 - smoothstep(0.0, 0.30, second.y - second.x);
+	float combined = clamp(0.65 * (web_a + web_b), 0.0, 1.0);
+	return combined * combined;
 }
 
 float foam_at_source(vec3 world_position, int index) {
@@ -230,7 +312,7 @@ float wake_foam_at(vec2 position) {
 	for (int index = 0; index < min(wake_segment_count, 64); index++) {
 		vec4 path = wake_paths[index];
 		vec4 style = wake_styles[index];
-		float age = clamp((water_time - style.x) / style.w, 0.0, 1.0);
+		float age = clamp((water_time - style.x) / max(style.w, 0.001), 0.0, 1.0);
 		float width = style.y * mix(1.0, 1.75, age);
 		vec2 gap = max(max(min(path.xy, path.zw) - position, position - max(path.xy, path.zw)), vec2(0.0));
 		if (any(greaterThanEqual(gap, vec2(width))) || age >= 1.0) {
@@ -239,7 +321,8 @@ float wake_foam_at(vec2 position) {
 
 		vec2 line = path.zw - path.xy;
 		vec2 offset = position - path.xy;
-		float along = clamp(dot(offset, line) / dot(line, line), 0.0, 1.0);
+		// Guard zero-length segments (e.g. a boat that hasn't moved) against a divide by zero.
+		float along = clamp(dot(offset, line) / max(dot(line, line), 1e-6), 0.0, 1.0);
 		float across = length(offset - along * line) / width;
 		float center = 1.0 - smoothstep(0.08, 0.59, across);
 		float edges = smoothstep(0.28, 0.58, across) * (1.0 - smoothstep(0.62, 1.0, across));
@@ -247,6 +330,15 @@ float wake_foam_at(vec2 position) {
 		foam = max(foam, trail * style.z * (1.0 - smoothstep(0.05, 1.0, age)));
 	}
 	return foam * visibility;
+}
+
+// Reversed-Z renderers store 0 for "nothing here"; the Compatibility renderer stores 1.
+bool has_scene_depth(float depth) {
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	return depth < 1.0;
+#else
+	return depth > 0.0;
+#endif
 }
 
 vec3 view_position_at(vec2 uv, float depth, mat4 inverse_projection) {
@@ -279,7 +371,7 @@ vec4 screen_reflection(vec3 origin, vec3 ray, vec3 view_up, mat4 projection, mat
 		}
 
 		float depth = textureLod(refraction_depth, uv, 0.0).r;
-		if (depth > 0.0) {
+		if (has_scene_depth(depth)) {
 			vec3 hit = view_position_at(uv, depth, inverse_projection);
 			float gap = hit.z - point.z;
 			if (gap >= 0.0 && gap < 0.18 + step_size && dot(hit - origin, view_up) > 0.03) {
@@ -298,19 +390,46 @@ void fragment() {
 	vec4 wind_wave;
 	sample_waves(wave_xz, detail.xy, swell, wind_wave);
 	vec4 waves = swell + wind_wave;
+	// Evaluated per pixel so crests and foam stay sharp on coarse LOD grids.
+	float height = waves.r * wave_scale.x;
 	float convergence = wave_scale.x * dot(wave_chop_lengths, vec2(swell.a, wind_wave.a));
 	vec2 slope = wave_scale.x * waves.gb + waves.r * wave_scale.yz;
 	slope /= clamp(1.0 - wave_choppiness * convergence, 0.6, 1.4);
 
 	mat3 view_rotation = mat3(VIEW_MATRIX);
-	vec3 wave_normal = normalize(view_rotation * vec3(-slope.x, 1.0, -slope.y));
-	float crest = smoothstep(-0.06, 0.28, wave_height / max(wave_scale.x, 1.0));
+	vec3 view_up = view_rotation * vec3(0.0, 1.0, 0.0);
+	float face_direction = FRONT_FACING ? 1.0 : -1.0;
+	vec3 wave_normal = normalize(view_rotation * vec3(-slope.x, 1.0, -slope.y)) * face_direction;
+	float view_distance = length(VERTEX);
+	float crest = smoothstep(-0.06, 0.28, height / max(wave_scale.x, 1.0));
 	float fresnel = pow(1.0 - clamp(dot(wave_normal, VIEW), 0.0, 1.0), 5.0);
-	ALBEDO = mix(mix(deep_color, crest_color, crest), grazing_color, fresnel * 0.65);
-	NORMAL = wave_normal;
 
-	// Give the water some ambient sky fill even in scenes without a sky.
-	IRRADIANCE = vec4(vec3(0.40), 0.40);
+	// A nearby wave can sit in front of distant geometry at a grazing angle.
+	float fade_start = max(see_through_distance.x, 0.0);
+	float fade_end = max(see_through_distance.y, fade_start + 0.01);
+	float transparency = clamp(transparency_strength, 0.0, 1.0);
+	vec3 behind = vec3(0.0);
+	float water_depth = 0.0;
+	float water_path = 0.0;
+	float subsurface_visibility = 0.0;
+	if (FRONT_FACING && transparency > 0.0 && view_distance < fade_end) {
+		float scene_depth = textureLod(refraction_depth, SCREEN_UV, 0.0).r;
+		if (has_scene_depth(scene_depth)) {
+			behind = view_position_at(SCREEN_UV, scene_depth, INV_PROJECTION_MATRIX);
+			water_depth = dot(VERTEX - behind, view_up);
+			if (water_depth > 0.0 && behind.z < VERTEX.z) {
+				water_path = length(behind - VERTEX);
+				subsurface_visibility = transparency * (1.0 - smoothstep(fade_start, fade_end, length(behind)));
+			}
+		}
+	}
+
+	// Deep blue troughs, turquoise faces, vivid aqua shallows, pale horizon haze.
+	float shallow_mix = exp(-water_path * shallow_falloff) * subsurface_visibility;
+	vec3 body_color = mix(deep_color, crest_color, crest);
+	body_color = mix(body_color, shallow_color, shallow_mix * shallow_strength);
+	ALBEDO = mix(body_color, grazing_color, fresnel * 0.65);
+	NORMAL = wave_normal;
 
 	vec2 slope_dx = dFdx(slope);
 	vec2 slope_dy = dFdy(slope);
@@ -323,8 +442,8 @@ void fragment() {
 	vec2 flow = ripple_offset(wave_xz * 0.92 - vec2(0.21, 0.11) * water_time);
 	vec2 ripple_position = wave_xz + vec2(-slope.y, slope.x) + 0.42 * flow;
 	mat2 ripple_footprint = mat2(dFdx(ripple_position), dFdy(ripple_position));
-	glint_normal = wave_normal;
-	glint_strength = 1.0;
+	vec3 glint_n = wave_normal;
+	float glint_amount = 1.0;
 	if (detail.z > 0.0) {
 		float amplitude = min(wave_scale.x, 1.5) * detail.z * mix(0.35, 1.0, smoothstep(-0.7, 0.7, flow.y));
 		slope += ripple_slope(ripple_position, ripple_footprint, vec2(8.5, 2.4), 0.036 * amplitude, slope_variance);
@@ -332,17 +451,18 @@ void fragment() {
 		slope += ripple_slope(ripple_position, ripple_footprint, vec2(17.0, 9.5), 0.019 * amplitude, slope_variance);
 		slope += ripple_slope(ripple_position, ripple_footprint, vec2(6.2, 13.8), 0.018 * amplitude, slope_variance);
 		slope += ripple_slope(ripple_position, ripple_footprint, vec2(-7.1, 15.3), 0.013 * amplitude, slope_variance);
-		glint_normal = normalize(view_rotation * vec3(-slope.x, 1.0, -slope.y));
-		glint_strength = mix(1.0, 0.65 + 0.65 * smoothstep(-0.6, 0.6, flow.x), detail.z);
+		glint_n = normalize(view_rotation * vec3(-slope.x, 1.0, -slope.y)) * face_direction;
+		glint_amount = mix(1.0, 0.65 + 0.65 * smoothstep(-0.6, 0.6, flow.x), detail.z);
 	}
 
 	float roughness_squared = surface_roughness * surface_roughness;
 	ROUGHNESS = min(pow(roughness_squared * roughness_squared + slope_variance, 0.25), 0.55);
 	// Godot converts dielectric SPECULAR to F0 by multiplying by 0.08.
 	SPECULAR = WATER_F0 / 0.08;
-	water_coverage = 1.0;
-	crest_scatter = crest;
+	float coverage = 1.0;
+	float scatter = crest;
 
+	// Discard only after every dFdx/dFdy above, so neighbouring pixels keep valid derivatives.
 	if (hold_mask_enabled) {
 		vec2 hold_uv = (hold_position.yz - hold_mask_bounds.xy) / hold_mask_bounds.zw;
 		if (all(greaterThanEqual(hold_uv, vec2(0.0))) && all(lessThan(hold_uv, vec2(1.0)))) {
@@ -353,81 +473,115 @@ void fragment() {
 		}
 	}
 
-	float crest_foam = smoothstep(0.28, 0.75, wave_height) * smoothstep(0.16, 0.42, convergence);
+	float crest_foam = smoothstep(0.28, 0.75, height) * smoothstep(0.16, 0.42, convergence);
 	float foam = max(crest_foam * crest_foam_strength, wake_foam_at(surface_position.xz));
 	for (int index = 0; index < min(foam_source_count, 16); index++) {
 		foam = max(foam, foam_at_source(surface_position, index));
 	}
+	// Foam line that pulses in and out where the water meets anything solid.
+	if (shore_foam_strength > 0.0 && subsurface_visibility > 0.0) {
+		float pulse = 0.5 + 0.5 * sin(water_time * 1.2 + dot(surface_position.xz, vec2(0.11, 0.07)));
+		float band = shore_foam_width * mix(0.55, 1.2, pulse);
+		float shore_foam = 1.0 - smoothstep(band * 0.25, band, water_depth);
+		foam = max(foam, shore_foam * shore_foam_strength * subsurface_visibility * exp(-water_absorption * water_path));
+	}
 	if (foam > 0.0) {
-		vec2 world_xz = surface_position.xz;
-		float foam_flow = ripple_offset(world_xz * 2.7 + vec2(0.28, -0.19) * water_time).x;
-		float bubbles = ripple_offset(world_xz * 9.0 - vec2(0.43, 0.31) * water_time).y;
-		float coverage = smoothstep(-0.25, 0.45, foam_flow + 0.45 * bubbles);
-		foam *= mix(0.22, 1.0, coverage);
+		float cut = 1.0 - 1.05 * foam;
+		float pattern = foam_pattern(surface_position.xz, view_distance);
+		float mask = smoothstep(cut - foam_edge_softness, cut + foam_edge_softness, pattern);
+		foam = clamp(max(mask, foam * foam * 0.3), 0.0, 1.0);
 		ALBEDO = mix(ALBEDO, foam_color, foam);
 		ROUGHNESS = mix(ROUGHNESS, 0.78, foam);
 		SPECULAR = mix(SPECULAR, 0.18, foam);
-		water_coverage = 1.0 - foam;
-		crest_scatter *= water_coverage;
+		coverage = 1.0 - foam;
+		scatter *= coverage;
 	}
 
-	vec3 view_up = view_rotation * vec3(0.0, 1.0, 0.0);
 	vec3 screen_light = vec3(0.0);
-	float view_distance = length(VERTEX);
-	if (screen_reflections_enabled && water_coverage > 0.0 && fresnel > 0.06 && view_distance < 70.0) {
+	float debug_transmission = 0.0;
+	if (FRONT_FACING && screen_reflections_enabled && coverage > 0.0 && fresnel > 0.06 && view_distance < 70.0) {
 		vec4 reflection = screen_reflection(VERTEX, reflect(-VIEW, wave_normal), view_up, PROJECTION_MATRIX, INV_PROJECTION_MATRIX);
 		float reflectance = mix(WATER_F0, 1.0, fresnel) * smoothstep(0.06, 0.22, fresnel);
 		float fade = 1.0 - smoothstep(45.0, 70.0, view_distance);
-		screen_light = reflection.rgb * (reflection.a * water_coverage * reflectance * fade);
+		screen_light = reflection.rgb * (reflection.a * coverage * reflectance * fade);
 	}
 
-	if (refraction_strength > 0.0 && water_coverage > 0.0 && fresnel < 0.98) {
-		float depth = textureLod(refraction_depth, SCREEN_UV, 0.0).r;
-		if (depth > 0.0) {
-			vec3 behind = view_position_at(SCREEN_UV, depth, INV_PROJECTION_MATRIX);
-			float water_depth = dot(VERTEX - behind, view_up);
-			if (water_depth > 0.0 && behind.z < VERTEX.z) {
-				vec3 ray = refract(-VIEW, glint_normal, 0.75);
-				float travel = min(VERTEX.z - behind.z, 4.0) / max(-ray.z, 0.1);
-				vec4 projected = PROJECTION_MATRIX * vec4(VERTEX + ray * travel, 1.0);
-				vec2 offset = projected.xy / projected.w * 0.5 + 0.5 - SCREEN_UV;
-				vec2 edge = min(SCREEN_UV, vec2(1.0) - SCREEN_UV);
-				float edge_fade = smoothstep(0.0, 0.045, min(edge.x, edge.y));
-				vec2 uv = SCREEN_UV + clamp(offset, vec2(-0.035), vec2(0.035)) * (edge_fade * refraction_strength);
+	if (refraction_strength > 0.0 && subsurface_visibility > 0.0 && coverage > 0.0 && fresnel < 0.98) {
+		vec3 ray = refract(-VIEW, glint_n, 0.75);
+		float travel = min(VERTEX.z - behind.z, 4.0) / max(-ray.z, 0.1);
+		vec4 projected = PROJECTION_MATRIX * vec4(VERTEX + ray * travel, 1.0);
+		vec2 offset = projected.xy / projected.w * 0.5 + 0.5 - SCREEN_UV;
+		vec2 edge = min(SCREEN_UV, vec2(1.0) - SCREEN_UV);
+		float edge_fade = smoothstep(0.0, 0.045, min(edge.x, edge.y));
+		vec2 uv = SCREEN_UV + clamp(offset, vec2(-0.035), vec2(0.035)) * (edge_fade * refraction_strength);
 
-				// Reject samples that bend across the waterline or onto foreground geometry.
-				float shifted_depth = textureLod(refraction_depth, uv, 0.0).r;
-				if (shifted_depth > 0.0) {
-					vec3 shifted = view_position_at(uv, shifted_depth, INV_PROJECTION_MATRIX);
-					if (shifted.z < VERTEX.z && dot(VERTEX - shifted, view_up) > 0.0) {
-						behind = shifted;
-					} else {
-						uv = SCREEN_UV;
-					}
-				} else {
-					uv = SCREEN_UV;
-				}
-
-				float distance_in_water = length(behind - VERTEX);
-				float transmission = refraction_strength * water_coverage * (1.0 - fresnel) * exp(-0.35 * distance_in_water);
-				vec3 tint = exp(-vec3(0.42, 0.14, 0.065) * distance_in_water);
-				ALBEDO *= 1.0 - transmission;
-				screen_light += textureLod(refraction_screen, uv, 0.0).rgb * tint * transmission;
+		// Reject samples that bend across the waterline or onto foreground geometry.
+		vec3 seen = behind;
+		float shifted_depth = textureLod(refraction_depth, uv, 0.0).r;
+		if (has_scene_depth(shifted_depth)) {
+			vec3 shifted = view_position_at(uv, shifted_depth, INV_PROJECTION_MATRIX);
+			if (shifted.z < VERTEX.z && dot(VERTEX - shifted, view_up) > 0.0) {
+				seen = shifted;
+			} else {
+				uv = SCREEN_UV;
 			}
+		} else {
+			uv = SCREEN_UV;
 		}
+
+		// The refracted sample may land on a hull part much closer to the surface than whatever is
+		// really behind this pixel. Absorb along the longer of the two paths so it can't leak through.
+		float distance_in_water = max(length(seen - VERTEX), water_path);
+		float cutoff = 1.0 - smoothstep(0.6 * max_see_through, max_see_through, distance_in_water);
+		float refracted_visibility = transparency * (1.0 - smoothstep(fade_start, fade_end, length(seen)));
+		float transmission = refraction_strength * coverage * (1.0 - fresnel)
+			* exp(-water_absorption * distance_in_water) * cutoff * min(subsurface_visibility, refracted_visibility);
+		debug_transmission = transmission;
+		vec3 tint = exp(-vec3(0.42, 0.14, 0.065) * distance_in_water);
+		vec3 floor_color = textureLod(refraction_screen, uv, 0.0).rgb;
+
+		// Sunlit caustics dancing on the seabed in the shallows.
+		float floor_depth = dot(VERTEX - seen, view_up);
+		if (caustic_strength > 0.0 && floor_depth < 7.0 && view_distance < 90.0) {
+			vec3 floor_world = (INV_VIEW_MATRIX * vec4(seen, 1.0)).xyz;
+			float caustic_fade = smoothstep(0.0, 0.25, floor_depth) * (1.0 - smoothstep(2.0, 7.0, floor_depth));
+			caustic_fade *= 1.0 - smoothstep(50.0, 90.0, view_distance);
+			floor_color *= 1.0 + caustic_pattern(floor_world.xz) * caustic_strength * caustic_fade * 2.5;
+		}
+
+		ALBEDO *= 1.0 - transmission;
+		screen_light += floor_color * tint * transmission;
 	}
-	EMISSION = screen_light;
+	// Provide ambient fill without reading the opaque scene's GI buffers.
+	EMISSION = ALBEDO * (ambient_fill * ambient_fill) + screen_light;
+
+	if (debug_view == 1) {
+		// White = fully see-through, black = opaque water.
+		ALBEDO = vec3(0.0);
+		EMISSION = vec3(debug_transmission);
+		coverage = 0.0;
+	}
+
+	glint_normal = glint_n;
+	glint_strength = glint_amount;
+	water_coverage = coverage;
+	crest_scatter = scatter;
 }
 
 void light() {
 	vec3 irradiance = LIGHT_COLOR * (ATTENUATION / PI);
 	float facing_light = max(dot(NORMAL, LIGHT), 0.0);
 	float diffuse = mix(facing_light, max(dot(glint_normal, LIGHT), 0.0), 0.14);
-	if (LIGHT_IS_DIRECTIONAL) {
-		float backlight = clamp(dot(VIEW, -(LIGHT + NORMAL * 0.35)), 0.0, 1.0);
-		diffuse += 0.36 * crest_scatter * backlight * backlight * (1.0 - facing_light);
-	}
 	DIFFUSE_LIGHT += diffuse * irradiance;
+
+	if (LIGHT_IS_DIRECTIONAL) {
+		// Sun shining through the wave towards the camera. Added to SPECULAR_LIGHT so it keeps its own
+		// aqua-green colour instead of being multiplied by the albedo.
+		float through = clamp(dot(VIEW, -normalize(LIGHT + NORMAL * 0.4)), 0.0, 1.0);
+		float sss = pow(through, sss_power) * mix(0.3, 1.0, 1.0 - facing_light);
+		sss *= mix(0.25, 1.0, crest_scatter) * water_coverage;
+		SPECULAR_LIGHT += sss_color * irradiance * (sss * sss_strength);
+	}
 
 	float visible = smoothstep(0.0, 0.12, min(facing_light, dot(NORMAL, VIEW)));
 	if (visible > 0.0) {
@@ -441,6 +595,6 @@ void light() {
 		float swell_error = max(1.0 - dot(NORMAL, half_direction), 0.0);
 		float glint = (0.015 * glint_strength / spread) * exp(-glint_error / spread);
 		float sheen = (0.0015 / spread) * exp(-swell_error / (4.0 * spread));
-		SPECULAR_LIGHT += irradiance * (visible * fresnel * water_coverage * SPECULAR_AMOUNT) * (glint + sheen);
+		SPECULAR_LIGHT += irradiance * (visible * fresnel * water_coverage * SPECULAR_AMOUNT) * (glint * glint_intensity + sheen);
 	}
 }
