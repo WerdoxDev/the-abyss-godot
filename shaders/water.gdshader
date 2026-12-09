@@ -1,11 +1,16 @@
 shader_type spatial;
-render_mode world_vertex_coords, specular_schlick_ggx;
+render_mode world_vertex_coords;
 
-// Each map stores height and the XZ height gradient from this physics tick.
+// Each band alternates between two maps of height and XZ height gradient.
 uniform sampler2D swell_map : hint_default_black, filter_linear, repeat_enable;
+uniform sampler2D swell_alt_map : hint_default_black, filter_linear, repeat_enable;
 uniform sampler2D wind_wave_map : hint_default_black, filter_linear, repeat_enable;
+uniform sampler2D wind_wave_alt_map : hint_default_black, filter_linear, repeat_enable;
 uniform vec2 swell_uv;
 uniform vec2 wind_wave_uv;
+uniform float wave_blend = 0.0;
+uniform float water_time = 0.0;
+uniform vec2 wave_slope_variances;
 uniform float wave_height_scale;
 uniform int wave_zone_count = 0;
 // Zone shape stores center XZ, inner radius and outer radius.
@@ -25,12 +30,15 @@ uniform vec4 foam_spans[16];
 uniform vec2 foam_styles[16];
 uniform vec3 foam_color : source_color = vec3(0.76, 0.89, 0.86);
 
-uniform vec3 deep_color : source_color = vec3(0.025, 0.19, 0.26);
-uniform vec3 crest_color : source_color = vec3(0.11, 0.48, 0.50);
-uniform vec3 grazing_color : source_color = vec3(0.48, 0.66, 0.72);
+uniform vec3 deep_color : source_color = vec3(0.035, 0.23, 0.31);
+uniform vec3 crest_color : source_color = vec3(0.11, 0.53, 0.51);
+uniform vec3 grazing_color : source_color = vec3(0.47, 0.67, 0.74);
 uniform float surface_roughness : hint_range(0.1, 0.45, 0.01) = 0.20;
 
 instance uniform float lod_near_radius = 0.0;
+
+const float WATER_F0 = 0.02;
+const int FOAM_ROW_SAMPLES = 9;
 
 varying vec2 world_xz;
 varying float wave_height;
@@ -38,11 +46,15 @@ varying float surface_world_y;
 varying vec3 wave_scale;
 varying vec3 hold_position;
 varying flat vec2 lod_camera_xz;
+varying vec3 glint_normal;
+varying float water_coverage;
+varying float glint_strength;
+varying float crest_scatter;
 
 // Return the scale and its gradient in world XZ.
 vec3 wave_scale_at(vec2 position) {
 	vec3 scale = vec3(wave_height_scale, 0.0, 0.0);
-	for (int index = 0; index < wave_zone_count; index++) {
+	for (int index = 0; index < min(wave_zone_count, 16); index++) {
 		vec4 shape = wave_zone_shapes[index];
 		vec2 offset = position - shape.xy;
 		float distance_squared = dot(offset, offset);
@@ -76,18 +88,21 @@ vec3 wave_detail_at(vec2 position, vec2 camera_xz) {
 	return 1.0 - smoothstep(vec3(2.0, 1.5, 1.0), vec3(6.0, 3.0, 2.0), vec3(distance_in_patches));
 }
 
+vec3 sample_wave_band(sampler2D first_map, sampler2D second_map, vec2 uv) {
+	return mix(textureLod(first_map, uv, 0.0).rgb, textureLod(second_map, uv, 0.0).rgb, wave_blend);
+}
+
 void vertex() {
 	world_xz = VERTEX.xz;
 	lod_camera_xz = MAIN_CAM_INV_VIEW_MATRIX[3].xz;
 	vec3 detail = wave_detail_at(world_xz, lod_camera_xz);
 	float height = 0.0;
-	wave_scale = vec3(0.0);
+	wave_scale = wave_scale_at(world_xz);
 	if (detail.x > 0.0) {
-		height += detail.x * textureLod(swell_map, world_xz * swell_uv.x + swell_uv.y, 0.0).r;
-		wave_scale = wave_scale_at(world_xz);
+		height += detail.x * sample_wave_band(swell_map, swell_alt_map, world_xz * swell_uv.x + swell_uv.y).r;
 	}
 	if (detail.y > 0.0) {
-		height += detail.y * textureLod(wind_wave_map, world_xz * wind_wave_uv.x + wind_wave_uv.y, 0.0).r;
+		height += detail.y * sample_wave_band(wind_wave_map, wind_wave_alt_map, world_xz * wind_wave_uv.x + wind_wave_uv.y).r;
 	}
 
 	wave_height = height * wave_scale.x;
@@ -114,14 +129,13 @@ vec2 ripple_offset(vec2 position) {
 	return mix(bottom, top, weight.y);
 }
 
-vec2 ripple_slope(vec2 position, vec2 wave_vector, float steepness, inout float slope_variance) {
+vec2 ripple_slope(vec2 position, mat2 footprint, vec2 wave_vector, float amplitude, inout float slope_variance) {
 	float wave_number = length(wave_vector);
-	float phase = dot(position, wave_vector) - sqrt(9.81 * wave_number) * TIME;
-	// Keep the fine ripples shallow even on tall swells.
-	float amplitude = steepness * min(wave_scale.x, 1.5);
+	float phase = dot(position, wave_vector) - sqrt(9.81 * wave_number) * water_time;
 
-	// Widen the specular lobe as a pixel becomes too large to resolve the ripple.
-	float resolved = 1.0 - smoothstep(0.5, PI, fwidth(phase));
+	// Project the pixel footprint onto the wave vector to get the phase width.
+	vec2 phase_gradient = abs(wave_vector * footprint);
+	float resolved = 1.0 - smoothstep(0.65, PI, phase_gradient.x + phase_gradient.y);
 	slope_variance += 0.5 * amplitude * amplitude * (1.0 - resolved * resolved);
 	return (wave_vector / wave_number) * (amplitude * resolved * cos(phase));
 }
@@ -145,22 +159,30 @@ float foam_at_source(vec3 world_position, int index) {
 	int column = int(uv.x * float(size.x));
 	float row_position = uv.y * float(size.y);
 	float row_width = bounds.w * span.w / float(size.y);
+	float row_radius = width / row_width;
 	int center_row = clamp(int(floor(row_position)), 0, size.y - 1);
-	int first_row = max(0, int(floor(row_position - width / row_width)));
-	int last_row = min(size.y - 1, int(floor(row_position + width / row_width)));
-	vec2 limits = texelFetch(foam_profiles, ivec3(column, center_row, index), 0).rg;
-	if (uv.y >= 0.0 && uv.y <= 1.0 && local.x > limits.x && local.x < limits.y) {
-		return 0.0;
-	}
+	int first_row = int(max(0.0, floor(row_position - row_radius)));
+	int last_row = int(min(float(size.y - 1), floor(row_position + row_radius)));
+	// Anchor the stride to the profile so strips don't shift as a pixel moves.
+	int stride = int(ceil(min(2.0 * row_radius + 1.0, float(size.y)) / float(FOAM_ROW_SAMPLES - 1)));
+	int first_sample = ((first_row + stride - 1) / stride) * stride;
 
 	float nearest = width;
-	int samples = min(9, last_row - first_row + 1);
-	for (int sample_index = 0; sample_index < samples; sample_index++) {
-		float fraction = float(sample_index) / float(max(1, samples - 1));
-		int row = int(round(mix(float(first_row), float(last_row), fraction)));
-		limits = texelFetch(foam_profiles, ivec3(column, row, index), 0).rg;
+	for (int sample_index = 0; sample_index < FOAM_ROW_SAMPLES; sample_index++) {
+		int row = sample_index == 0 ? center_row : first_sample + (sample_index - 1) * stride;
+		if (row > last_row) {
+			break;
+		}
+		if (sample_index > 0 && row == center_row) {
+			continue;
+		}
+
+		vec2 limits = texelFetch(foam_profiles, ivec3(column, row, index), 0).rg;
 		if (limits.x >= limits.y) {
 			continue;
+		}
+		if (row == center_row && uv.y >= 0.0 && uv.y <= 1.0 && local.x > limits.x && local.x < limits.y) {
+			return 0.0;
 		}
 
 		vec2 gap = vec2(max(limits.x - local.x, local.x - limits.y) * span.z,
@@ -175,17 +197,19 @@ void fragment() {
 	vec3 detail = wave_detail_at(world_xz, lod_camera_xz);
 	vec3 waves = vec3(0.0);
 	if (detail.x > 0.0) {
-		waves += detail.x * textureLod(swell_map, world_xz * swell_uv.x + swell_uv.y, 0.0).rgb;
+		waves += detail.x * sample_wave_band(swell_map, swell_alt_map, world_xz * swell_uv.x + swell_uv.y);
 	}
 	if (detail.y > 0.0) {
-		waves += detail.y * textureLod(wind_wave_map, world_xz * wind_wave_uv.x + wind_wave_uv.y, 0.0).rgb;
+		waves += detail.y * sample_wave_band(wind_wave_map, wind_wave_alt_map, world_xz * wind_wave_uv.x + wind_wave_uv.y);
 	}
 	vec2 slope = wave_scale.x * waves.gb + waves.r * wave_scale.yz;
 
-	vec3 wave_normal = normalize(mat3(VIEW_MATRIX) * vec3(-slope.x, 1.0, -slope.y));
+	mat3 view_rotation = mat3(VIEW_MATRIX);
+	vec3 wave_normal = normalize(view_rotation * vec3(-slope.x, 1.0, -slope.y));
 	float crest = smoothstep(-0.06, 0.28, wave_height / max(wave_scale.x, 1.0));
 	float fresnel = pow(1.0 - clamp(dot(wave_normal, VIEW), 0.0, 1.0), 5.0);
 	ALBEDO = mix(mix(deep_color, crest_color, crest), grazing_color, fresnel * 0.65);
+	NORMAL = wave_normal;
 
 	// Give the water some ambient sky fill even in scenes without a sky.
 	IRRADIANCE = vec4(vec3(0.40), 0.40);
@@ -193,23 +217,33 @@ void fragment() {
 	vec2 slope_dx = dFdx(slope);
 	vec2 slope_dy = dFdy(slope);
 	float slope_variance = (dot(slope_dx, slope_dx) + dot(slope_dy, slope_dy)) / 12.0;
+	// Variance follows squared amplitude. Keep the missing variance when LOD fades a band.
+	vec2 unresolved = vec2(1.0) - detail.xy * detail.xy;
+	slope_variance += wave_scale.x * wave_scale.x * dot(unresolved, wave_slope_variances);
 
-	NORMAL = wave_normal;
+	// Keep fine ripples out of the normal used for screen-space reflections.
+	vec2 flow = ripple_offset(world_xz * 0.92 - vec2(0.21, 0.11) * water_time);
+	vec2 ripple_position = world_xz + vec2(-slope.y, slope.x) + 0.42 * flow;
+	mat2 ripple_footprint = mat2(dFdx(ripple_position), dFdy(ripple_position));
+	glint_normal = wave_normal;
+	glint_strength = 1.0;
 	if (detail.z > 0.0) {
-		// Vary the spacing of crossing ripples so their peaks don't form a grid.
-		vec2 ripple_position = world_xz + vec2(-slope.y, slope.x) * 2.0;
-		ripple_position += 0.32 * ripple_offset(world_xz * 1.8 - vec2(0.33, 0.16) * TIME);
-		slope += ripple_slope(ripple_position, vec2(13.0, 4.0), 0.017 * detail.z, slope_variance);
-		slope += ripple_slope(ripple_position, vec2(18.0, -16.0), 0.015 * detail.z, slope_variance);
-		slope += ripple_slope(ripple_position, vec2(25.0, 17.0), 0.011 * detail.z, slope_variance);
-		slope += ripple_slope(ripple_position, vec2(3.0, -21.0), 0.012 * detail.z, slope_variance);
-		NORMAL = normalize(mat3(VIEW_MATRIX) * vec3(-slope.x, 1.0, -slope.y));
+		float amplitude = min(wave_scale.x, 1.5) * detail.z * mix(0.35, 1.0, smoothstep(-0.7, 0.7, flow.y));
+		slope += ripple_slope(ripple_position, ripple_footprint, vec2(8.5, 2.4), 0.036 * amplitude, slope_variance);
+		slope += ripple_slope(ripple_position, ripple_footprint, vec2(12.0, -8.0), 0.026 * amplitude, slope_variance);
+		slope += ripple_slope(ripple_position, ripple_footprint, vec2(17.0, 9.5), 0.019 * amplitude, slope_variance);
+		slope += ripple_slope(ripple_position, ripple_footprint, vec2(6.2, 13.8), 0.018 * amplitude, slope_variance);
+		slope += ripple_slope(ripple_position, ripple_footprint, vec2(-7.1, 15.3), 0.013 * amplitude, slope_variance);
+		glint_normal = normalize(view_rotation * vec3(-slope.x, 1.0, -slope.y));
+		glint_strength = mix(1.0, 0.65 + 0.65 * smoothstep(-0.6, 0.6, flow.x), detail.z);
 	}
 
 	float roughness_squared = surface_roughness * surface_roughness;
 	ROUGHNESS = min(pow(roughness_squared * roughness_squared + slope_variance, 0.25), 0.55);
-	// Water reflects about two percent at normal incidence.
-	SPECULAR = mix(0.08, 0.36, detail.x);
+	// Godot converts dielectric SPECULAR to F0 by multiplying by 0.08.
+	SPECULAR = WATER_F0 / 0.08;
+	water_coverage = 1.0;
+	crest_scatter = crest;
 
 	if (hold_mask_enabled) {
 		vec2 hold_uv = (hold_position.yz - hold_mask_bounds.xy) / hold_mask_bounds.zw;
@@ -223,16 +257,44 @@ void fragment() {
 
 	float foam = 0.0;
 	vec3 surface_position = vec3(world_xz.x, surface_world_y, world_xz.y);
-	for (int index = 0; index < foam_source_count; index++) {
+	for (int index = 0; index < min(foam_source_count, 16); index++) {
 		foam = max(foam, foam_at_source(surface_position, index));
 	}
 	if (foam > 0.0) {
-		float flow = ripple_offset(world_xz * 2.7 + vec2(0.28, -0.19) * TIME).x;
-		float bubbles = ripple_offset(world_xz * 9.0 - vec2(0.43, 0.31) * TIME).y;
-		float coverage = smoothstep(-0.25, 0.45, flow + 0.45 * bubbles);
+		float foam_flow = ripple_offset(world_xz * 2.7 + vec2(0.28, -0.19) * water_time).x;
+		float bubbles = ripple_offset(world_xz * 9.0 - vec2(0.43, 0.31) * water_time).y;
+		float coverage = smoothstep(-0.25, 0.45, foam_flow + 0.45 * bubbles);
 		foam *= mix(0.22, 1.0, coverage);
 		ALBEDO = mix(ALBEDO, foam_color, foam);
 		ROUGHNESS = mix(ROUGHNESS, 0.78, foam);
 		SPECULAR = mix(SPECULAR, 0.18, foam);
+		water_coverage = 1.0 - foam;
+		crest_scatter *= water_coverage;
+	}
+}
+
+void light() {
+	vec3 irradiance = LIGHT_COLOR * (ATTENUATION / PI);
+	float facing_light = max(dot(NORMAL, LIGHT), 0.0);
+	float diffuse = mix(facing_light, max(dot(glint_normal, LIGHT), 0.0), 0.14);
+	if (LIGHT_IS_DIRECTIONAL) {
+		float backlight = clamp(dot(VIEW, -(LIGHT + NORMAL * 0.35)), 0.0, 1.0);
+		diffuse += 0.36 * crest_scatter * backlight * backlight * (1.0 - facing_light);
+	}
+	DIFFUSE_LIGHT += diffuse * irradiance;
+
+	float visible = smoothstep(0.0, 0.12, min(facing_light, dot(NORMAL, VIEW)));
+	if (visible > 0.0) {
+		vec3 half_direction = normalize(LIGHT + VIEW);
+		float fresnel = mix(WATER_F0, 1.0, pow(1.0 - clamp(dot(LIGHT, half_direction), 0.0, 1.0), 5.0));
+
+		// An angular spread softens each glint. The broader lobe follows the larger waves.
+		float roughness_squared = ROUGHNESS * ROUGHNESS;
+		float spread = roughness_squared * roughness_squared + 0.0007;
+		float glint_error = max(1.0 - dot(glint_normal, half_direction), 0.0);
+		float swell_error = max(1.0 - dot(NORMAL, half_direction), 0.0);
+		float glint = (0.015 * glint_strength / spread) * exp(-glint_error / spread);
+		float sheen = (0.0015 / spread) * exp(-swell_error / (4.0 * spread));
+		SPECULAR_LIGHT += irradiance * (visible * fresnel * water_coverage * SPECULAR_AMOUNT) * (glint + sheen);
 	}
 }

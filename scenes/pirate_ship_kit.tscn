@@ -8,7 +8,6 @@
 [ext_resource type="Script" uid="uid://dd03e2pv5rv02" path="res://scripts/ship_sail_control.gd" id="6_sail_control"]
 [ext_resource type="Script" uid="uid://h17ox6jnlxjw" path="res://scripts/ship_capstan.gd" id="7_capstan"]
 [ext_resource type="Script" uid="uid://cw2qs8dvg8p6l" path="res://scripts/ship_sail_rigging.gd" id="8_sail_rigging"]
-[ext_resource type="Script" uid="uid://thqucff0owgv" path="res://scripts/water_foam.gd" id="water_foam"]
 [ext_resource type="ArrayMesh" uid="uid://c5lfxtsnwp7c8" path="res://assets/ship/meshes/starboard_stern_boarding_ladder.res" id="32_ukv4f"]
 [ext_resource type="ArrayMesh" uid="uid://bevk5jxg1v6kp" path="res://assets/ship/meshes/port_stern_boarding_ladder.res" id="33_sjdbd"]
 [ext_resource type="ArrayMesh" uid="uid://n4i6a6jj2hmo" path="res://assets/ship/meshes/bowsprit.res" id="bowsprit"]
@@ -49,6 +48,7 @@
 [ext_resource type="PackedScene" uid="uid://3mx6g4j77aou" path="res://scenes/stern_lantern.tscn" id="stern_lantern"]
 [ext_resource type="ArrayMesh" uid="uid://cr44gcqkqdlmv" path="res://assets/ship/meshes/supply_chest.res" id="supply_chest"]
 [ext_resource type="ArrayMesh" uid="uid://bwrqablhs867y" path="res://assets/ship/meshes/supply_chest_lid.res" id="supply_chest_lid"]
+[ext_resource type="Script" uid="uid://thqucff0owgv" path="res://scripts/water_foam.gd" id="water_foam"]
 [ext_resource type="ArrayMesh" uid="uid://bfa4opevnl6ny" path="res://assets/ship/meshes/wheel.res" id="wheel"]
 [ext_resource type="ArrayMesh" uid="uid://c46dtove5vl3f" path="res://assets/ship/meshes/wheel_pedestal.res" id="wheel_pedestal"]
 
@@ -299,9 +299,10 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.9, 0.82, 12.5)
 [node name="Hull and Bulwarks" type="MeshInstance3D" parent="." unique_id=1199971697]
 mesh = ExtResource("hull_and_bulwarks")
 
-[node name="WaterFoam" type="Node" parent="Hull and Bulwarks"]
+[node name="WaterFoam" type="Node" parent="Hull and Bulwarks" unique_id=558067569]
 script = ExtResource("water_foam")
-width = 1.35
+width = 2.0
+strength = 1.0
 
 [node name="HoldWalls" type="MeshInstance3D" parent="." unique_id=1942868073]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.25, 0.5)

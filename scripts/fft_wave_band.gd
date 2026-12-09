@@ -4,8 +4,9 @@ const GRAVITY := 9.81
 const WIND_SPEED := 10.0
 const SHORT_WAVE_DAMPING := 0.55
 
-var texture: ImageTexture
+var textures: Array[ImageTexture]
 var uv_scale: Vector2
+var slope_variance: float
 
 var _size: int
 var _mask: int
@@ -32,7 +33,7 @@ func _init(size: int, length: float, rms_height: float, short_waves: bool, seed_
 	_texels.resize(count * 4)
 
 	_image = Image.create_empty(size, size, false, Image.FORMAT_RGBAF)
-	texture = ImageTexture.create_from_image(_image)
+	textures = [ImageTexture.create_from_image(_image), ImageTexture.create_from_image(_image)]
 
 	_roots.resize(size >> 1)
 	for index in _roots.size():
@@ -49,6 +50,7 @@ func _build_spectrum(length: float, rms_height: float, short_waves: bool, seed_v
 	var wind_direction := Vector2(1.0, 0.45).normalized()
 	var wind_length := WIND_SPEED * WIND_SPEED / GRAVITY
 	var energy := 0.0
+	var slope_energy := 0.0
 
 	var bit_reversed := PackedInt32Array()
 	bit_reversed.resize(_size)
@@ -80,10 +82,17 @@ func _build_spectrum(length: float, rms_height: float, short_waves: bool, seed_v
 
 			var coefficient := Vector2(random.randfn(), random.randfn()) * sqrt(power)
 			initial[z * _size + x] = coefficient
-			energy += coefficient.length_squared()
+			var mode_energy := coefficient.length_squared()
+			energy += mode_energy
+
+			# Central differences scale each mode by sin(k * spacing) / spacing.
+			var gradient_x := sin(TAU * signed_x / _size) * _samples_per_meter
+			var gradient_z := sin(TAU * signed_z / _size) * _samples_per_meter
+			slope_energy += mode_energy * (gradient_x * gradient_x + gradient_z * gradient_z)
 
 	# The FFT sums Fourier amplitudes directly. Normalize their energy in meters.
 	var amplitude := rms_height / sqrt(0.5 * energy)
+	slope_variance = rms_height * rms_height * slope_energy / energy
 	for z in _size:
 		var signed_z := z if z < _size >> 1 else z - _size
 		for x in _size:
@@ -103,7 +112,7 @@ func _build_spectrum(length: float, rms_height: float, short_waves: bool, seed_v
 			)
 			_angular_frequencies[index] = omega
 
-func update(elapsed: float) -> void:
+func update(elapsed: float, texture_index: int) -> void:
 	for index in _surface.size():
 		var phase := _angular_frequencies[index] * elapsed
 		var cosine := cos(phase)
@@ -117,7 +126,7 @@ func update(elapsed: float) -> void:
 	_inverse_fft_axis(1, _size)
 	_inverse_fft_axis(_size, 1)
 
-	_upload_texture()
+	_upload_texture(textures[texture_index])
 
 func _inverse_fft_axis(stride: int, line_stride: int) -> void:
 	# The spectrum is already in bit-reversed order along both axes.
@@ -147,7 +156,7 @@ func _inverse_fft_axis(stride: int, line_stride: int) -> void:
 		half_span = span
 		root_step >>= 1
 
-func _upload_texture() -> void:
+func _upload_texture(texture: ImageTexture) -> void:
 	var gradient_scale := 0.5 * _samples_per_meter
 	for z in _size:
 		var row := z * _size

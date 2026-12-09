@@ -6,6 +6,8 @@ const WaterLodMesh = preload("res://scripts/water_lod_mesh.gd")
 const WaterMeshProfile = preload("res://scripts/water_mesh_profile.gd")
 const MAX_WAVE_ZONES := 16 # Match the uniform arrays in water.gdshader.
 const MAX_FOAM_SOURCES := 16 # Match the uniform arrays in water.gdshader.
+const FOAM_FADE_DISTANCE := 120.0
+const FOAM_CULL_DISTANCE := 160.0
 # The ship's stepped walls are built on a quarter-meter grid.
 const HOLD_MASK_TEXELS_PER_METER := 4.0
 
@@ -24,6 +26,8 @@ const HOLD_MASK_TEXELS_PER_METER := 4.0
 @export_range(1, 8, 1) var lod_ring_count := 6
 
 var _elapsed := 0.0
+var _wave_step := 0.0
+var _wave_texture_index := 0
 var _surface_scale := 0.0
 var _zone_shapes := PackedVector4Array()
 var _zone_strengths := PackedFloat32Array()
@@ -51,10 +55,13 @@ func _ready() -> void:
 	_wind_waves = FFTWaveBand.new(32, 36.0, 0.045, true, 4079)
 
 	if _material != null:
-		_material.set_shader_parameter("swell_map", _swell.texture)
+		_material.set_shader_parameter("swell_map", _swell.textures[0])
+		_material.set_shader_parameter("swell_alt_map", _swell.textures[1])
 		_material.set_shader_parameter("swell_uv", _swell.uv_scale)
-		_material.set_shader_parameter("wind_wave_map", _wind_waves.texture)
+		_material.set_shader_parameter("wind_wave_map", _wind_waves.textures[0])
+		_material.set_shader_parameter("wind_wave_alt_map", _wind_waves.textures[1])
 		_material.set_shader_parameter("wind_wave_uv", _wind_waves.uv_scale)
+		_material.set_shader_parameter("wave_slope_variances", Vector2(_swell.slope_variance, _wind_waves.slope_variance))
 
 	if lod_enabled:
 		_setup_lod_mesh()
@@ -72,12 +79,19 @@ func _ready() -> void:
 	set_process(_lod_mesh != null or _material != null)
 
 func _process(_delta: float) -> void:
+	var camera := get_viewport().get_camera_3d()
 	if _lod_mesh != null:
-		_update_lod_center()
+		_update_lod_center(camera)
 
 	if _material == null:
 		return
-	_update_foam_sources()
+
+	# Blend the two latest physics samples. Each tick overwrites the older texture.
+	var fraction := clampf(Engine.get_physics_interpolation_fraction(), 0.0, 1.0) if _wave_step > 0.0 else 1.0
+	var blend := fraction if _wave_texture_index == 1 else 1.0 - fraction
+	_material.set_shader_parameter("wave_blend", blend)
+	_material.set_shader_parameter("water_time", _elapsed - (1.0 - fraction) * _wave_step)
+	_update_foam_sources(camera)
 
 	if _hold_mask_active:
 		if is_instance_valid(hold_walls):
@@ -89,6 +103,8 @@ func _process(_delta: float) -> void:
 
 func _physics_process(delta: float) -> void:
 	_elapsed += delta
+	_wave_step = delta
+	_wave_texture_index = 1 - _wave_texture_index
 	_update_waves(delta)
 
 func covers_position(world_position: Vector3) -> bool:
@@ -154,10 +170,9 @@ func _setup_lod_mesh() -> void:
 	var near_radius := cell_size * cells * 0.5
 	var world_scale := maxf(global_basis.x.length(), global_basis.z.length())
 	_lod_mesh.set_instance_shader_parameter("lod_near_radius", near_radius * world_scale)
-	_update_lod_center()
+	_update_lod_center(get_viewport().get_camera_3d())
 
-func _update_lod_center() -> void:
-	var camera := get_viewport().get_camera_3d()
+func _update_lod_center(camera: Camera3D) -> void:
 	if camera == null:
 		return
 
@@ -196,7 +211,8 @@ func _bake_hold_mask() -> void:
 	_material.set_shader_parameter("hold_mask_enabled", true)
 	_hold_mask_active = true
 
-func _update_foam_sources() -> void:
+func _update_foam_sources(camera: Camera3D) -> void:
+	var camera_position := camera.get_camera_transform().origin if camera != null else Vector3.ZERO
 	var profiles: Array[Image] = []
 	var transforms: Array[Projection] = []
 	var profile_bounds := PackedVector4Array()
@@ -218,6 +234,16 @@ func _update_foam_sources() -> void:
 		var world_transform := instance.get_global_transform_interpolated()
 		if bounds.size.y <= 0.0 or bounds.size.z <= 0.0 or is_zero_approx(world_transform.basis.determinant()):
 			continue
+
+		var visibility := 1.0
+		if camera != null:
+			var world_bounds := world_transform * bounds
+			var closest_point := camera_position.clamp(world_bounds.position, world_bounds.end)
+			var distance := camera_position.distance_to(closest_point) - source.width
+			visibility = 1.0 - smoothstep(FOAM_FADE_DISTANCE, FOAM_CULL_DISTANCE, distance)
+			if visibility <= 0.0:
+				continue
+
 		if profiles.size() == MAX_FOAM_SOURCES:
 			exceeds_limit = true
 			break
@@ -227,10 +253,10 @@ func _update_foam_sources() -> void:
 		profile_bounds.append(Vector4(bounds.position.y, bounds.position.z, bounds.size.y, bounds.size.z))
 		spans.append(Vector4(bounds.position.x, bounds.end.x,
 			world_transform.basis.x.length(), world_transform.basis.z.length()))
-		styles.append(Vector2(source.width, source.strength))
+		styles.append(Vector2(source.width, source.strength * visibility))
 
 	if exceeds_limit and not _warned_about_foam_limit:
-		push_warning("Water uses the first %d active WaterFoam nodes." % MAX_FOAM_SOURCES)
+		push_warning("Water uses at most %d WaterFoam nodes within range." % MAX_FOAM_SOURCES)
 	_warned_about_foam_limit = exceeds_limit
 
 	if profiles != _foam_profiles:
@@ -279,8 +305,8 @@ func _wave_scale_at(world_xz: Vector2, base_scale: float, shapes: PackedVector4A
 
 func _update_waves(delta: float = 0.0) -> void:
 	_update_wave_zones(delta)
-	_swell.update(_elapsed)
-	_wind_waves.update(_elapsed)
+	_swell.update(_elapsed, _wave_texture_index)
+	_wind_waves.update(_elapsed, _wave_texture_index)
 
 	if _material != null:
 		_material.set_shader_parameter("wave_height_scale", _surface_scale)
