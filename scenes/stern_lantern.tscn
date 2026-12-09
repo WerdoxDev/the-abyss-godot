@@ -1,6 +1,6 @@
 [gd_scene format=3 uid="uid://3mx6g4j77aou"]
 
-[ext_resource type="ArrayMesh" path="res://assets/ship/meshes/stern_lantern.res" id="1_mesh"]
+[ext_resource type="ArrayMesh" uid="uid://bu2qay120nydo" path="res://assets/ship/meshes/stern_lantern.res" id="1_mesh"]
 [ext_resource type="Material" uid="uid://cgasd4bdsrhin" path="res://assets/ship/lantern_glass.tres" id="2_glass"]
 [ext_resource type="Script" uid="uid://d487kcvo8kfy" path="res://scripts/lantern.gd" id="3_lantern"]
 [ext_resource type="Script" uid="uid://drqi8prqvqb2s" path="res://scripts/interaction_target.gd" id="4_target"]
@@ -29,7 +29,5 @@ omni_attenuation = 2.0
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.125, 0.625, -0.125)
 script = ExtResource("4_target")
 action_text = "to extinguish"
-interact_reach = 3.0
-marker_reach = 5.0
 
 [connection signal="interacted" from="InteractionTarget" to="." method="_on_interacted"]

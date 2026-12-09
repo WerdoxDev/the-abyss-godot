@@ -1,14 +1,39 @@
 extends "res://scripts/interaction_target.gd"
 ## The origin is the lowest player position. Local +Y points up the ladder and +Z points away from the hull.
 
+const PlayerLadderController = preload("res://scripts/player_ladder_controller.gd")
 const ShipDeck = preload("res://scripts/ship_deck.gd")
 
 const DECK_ENTRY_HEIGHT_TOLERANCE := 0.25
 
-@onready var deck: ShipDeck = get_parent()
+var _climb: PlayerLadderController
+
+@onready var deck: ShipDeck = get_parent().get_node("WalkableCollision")
 @onready var top: Marker3D = $Top
 @onready var landing: Marker3D = $DeckLanding
 @onready var interaction_point: Marker3D = $InteractionPoint
+
+func begin_interaction(player: Player) -> bool:
+	if _climb != null:
+		return false
+
+	var mount_transform := get_mount_transform()
+	var local_pose := mount_transform.affine_inverse() * player.global_transform
+	var from_deck := is_deck_side(local_pose.origin)
+	var mount_point := top.position if from_deck else closest_climb_point(local_pose.origin)
+	var needs_waypoint := from_deck and not can_mount_directly_from_deck(player, mount_transform)
+
+	_climb = PlayerLadderController.new()
+	_climb.begin(local_pose, top, landing, mount_point, from_deck, needs_waypoint)
+	player.begin_attachment()
+	return true
+
+func update_interaction(player: Player, delta: float) -> bool:
+	return _climb.update(player, delta, get_mount_transform())
+
+func end_interaction(player: Player, cancelled: bool) -> void:
+	_climb.end(player, deck, cancelled)
+	_climb = null
 
 func get_active_prompt_rows() -> Array[PromptRow]:
 	return [

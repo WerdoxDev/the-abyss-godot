@@ -1,6 +1,5 @@
 extends RigidBody3D
 
-const WHEEL_ANGLE := deg_to_rad(180.0)
 const RUDDER_ANGLE := deg_to_rad(30.0)
 ## Follow the rake of the rudder stock at the stern.
 const RUDDER_HINGE_TILT := deg_to_rad(26.0)
@@ -11,6 +10,8 @@ const STEERING_SPEED := 0.5
 const MAX_SAIL_ANGLE_DEGREES := 45.0
 const MAX_SAIL_LENGTH_STEP := 4
 const SAIL_SPEED_RESPONSE := 0.65
+const ANCHOR_BRAKE := 4.0
+const ANCHOR_YAW_BRAKE := deg_to_rad(35.0)
 
 @export var water: WaveWater
 ## Depth of the float points below still water when supporting the ship's weight.
@@ -25,6 +26,10 @@ const SAIL_SPEED_RESPONSE := 0.65
 @export var fore_sail_meshes: Array[Mesh]
 
 var steering_input := 0.0
+var anchor_lowered := false
+var steering_position: float:
+	get:
+		return _steering
 var rudder_angle_degrees: float:
 	get:
 		return rad_to_deg(_steering * RUDDER_ANGLE)
@@ -37,7 +42,6 @@ var sail_length_percent: int:
 var _steering := 0.0
 var _sail_length_step := 0
 
-@onready var _wheel: MeshInstance3D = $Wheel
 @onready var _rudder_pivot: Node3D = $RudderPivot
 @onready var _main_yard: MeshInstance3D = $"Main Yard"
 @onready var _fore_yard: MeshInstance3D = $"Fore Yard"
@@ -65,15 +69,17 @@ func step_sail_length(step_delta: int) -> void:
 
 func _physics_process(delta: float) -> void:
 	_steering = clampf(_steering + steering_input * STEERING_SPEED * delta, -1.0, 1.0)
-	_wheel.rotation.z = -_steering * WHEEL_ANGLE
 	_rudder_pivot.basis = Basis(RUDDER_HINGE_AXIS, _steering * RUDDER_ANGLE)
 
 	if freeze:
 		return
 
 	var state := PhysicsServer3D.body_get_direct_state(get_rid())
-	_apply_helm(state)
-	_apply_sail_drive(state)
+	if anchor_lowered:
+		_brake_at_anchor(state, delta)
+	else:
+		_apply_helm(state)
+		_apply_sail_drive(state)
 
 	if not is_instance_valid(water) or _float_points.is_empty():
 		return
@@ -96,6 +102,14 @@ func _physics_process(delta: float) -> void:
 		var submersion := minf(depth / equilibrium_depth, 1.0)
 		var lift := maxf(spring * depth - damping * relative_speed * submersion, 0.0)
 		state.apply_force(Vector3.UP * lift, offset)
+
+func _brake_at_anchor(state: PhysicsDirectBodyState3D, delta: float) -> void:
+	var drift := state.linear_velocity.slide(Vector3.UP)
+	state.linear_velocity = drift.move_toward(Vector3.ZERO, ANCHOR_BRAKE * delta) + Vector3.UP * state.linear_velocity.y
+
+	var spin := state.angular_velocity
+	spin.y = move_toward(spin.y, 0.0, ANCHOR_YAW_BRAKE * delta)
+	state.angular_velocity = spin
 
 func _apply_helm(state: PhysicsDirectBodyState3D) -> void:
 	var yaw_inverse_inertia := Vector3.UP.dot(state.inverse_inertia_tensor * Vector3.UP)

@@ -2,6 +2,7 @@ extends Control
 
 const InteractionTarget = preload("res://scripts/interaction_target.gd")
 const PromptRow = preload("res://scripts/interaction_prompt_row.gd")
+const StatusPanel = preload("res://scripts/interaction_status_panel.gd")
 
 const KEYBOARD_ASSETS := "res://assets/ui/kenney_input-prompts_1.5/Keyboard & Mouse/Double/"
 const KEY_TEXTURES := {
@@ -21,29 +22,32 @@ var _target: InteractionTarget
 var _interactor: CharacterBody3D
 var _marker_alphas: Dictionary[int, float] = {}
 var _marker_position := Vector2.ZERO
+var _hold_progress := 0.0
 
 var _active_target: InteractionTarget
 var _nearby_label: Label
-var _value_readers: Dictionary[Label, Callable] = {}
 
-@onready var _panel: PanelContainer = $LabelAnchor/Panel
-@onready var _rows: GridContainer = $LabelAnchor/Panel/Rows
+@onready var _status_panel: StatusPanel = $Panels/StatusPanel
+@onready var _prompt_panel: PanelContainer = $Panels/PromptPanel
+@onready var _rows: GridContainer = $Panels/PromptPanel/Rows
+@onready var _connector_endpoint: Control = $ConnectorEndpoint
 
 func _ready() -> void:
-	# Draw the endpoint over the panel background so the full circle stays visible.
-	_panel.draw.connect(_draw_panel_endpoint)
+	_connector_endpoint.draw.connect(_draw_panel_endpoint)
 
 func set_targets(
-	interactor: CharacterBody3D, marker_alphas: Dictionary[int, float], target: InteractionTarget
+	interactor: CharacterBody3D,
+	marker_alphas: Dictionary[int, float],
+	target: InteractionTarget,
+	hold_progress := 0.0
 ) -> void:
-	if _active_target != null:
-		_clear_rows()
-
 	_target = target
 	_interactor = interactor
 	_marker_alphas = marker_alphas
+	_hold_progress = hold_progress
 	_active_target = null
 	if _marker_alphas.is_empty():
+		_status_panel.set_target(null)
 		hide()
 
 func show_controls(target: InteractionTarget) -> void:
@@ -51,27 +55,20 @@ func show_controls(target: InteractionTarget) -> void:
 	_interactor = null
 	_marker_alphas.clear()
 	_active_target = target
-	_nearby_label = null
 	_clear_rows()
 
 	var rows := target.get_active_prompt_rows()
-	if rows.is_empty():
-		hide()
-		return
-
-	var has_values := rows.any(func(row: PromptRow) -> bool: return row.read_value.is_valid())
-	_rows.columns = 3 if has_values else 2
 	for row in rows:
 		_add_row(row)
 
-	_update_values()
-	_panel.show()
-	show()
+	_status_panel.set_target(target)
+	_prompt_panel.visible = not rows.is_empty()
+	visible = _prompt_panel.visible or _status_panel.visible
 	queue_redraw()
-	_panel.queue_redraw()
+	_connector_endpoint.queue_redraw()
 
 func _clear_rows() -> void:
-	_value_readers.clear()
+	_nearby_label = null
 	for child in _rows.get_children():
 		_rows.remove_child(child)
 		child.queue_free()
@@ -89,16 +86,6 @@ func _add_row(row: PromptRow) -> Label:
 	var label := Label.new()
 	label.text = row.label
 	_rows.add_child(label)
-
-	if _rows.columns == 3:
-		var value := Label.new()
-		value.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		value.custom_minimum_size.x = 48.0
-		value.add_theme_color_override("font_color", Color(0.76, 0.88, 0.86))
-		_rows.add_child(value)
-		if row.read_value.is_valid():
-			_value_readers[value] = row.read_value
-
 	return label
 
 func _make_key_hint(action: StringName) -> Control:
@@ -137,37 +124,37 @@ func _make_key_hint(action: StringName) -> Control:
 
 	return null
 
-func _update_values() -> void:
-	for label in _value_readers:
-		label.text = _value_readers[label].call()
-
 func _process(_delta: float) -> void:
 	if is_instance_valid(_active_target):
-		_update_values()
 		return
 
 	var camera := get_viewport().get_camera_3d()
 	if camera == null or not is_instance_valid(_interactor) or _marker_alphas.is_empty():
+		_status_panel.set_target(null)
 		hide()
 		return
 
-	var show_panel := false
+	var show_panels := false
 	if is_instance_valid(_target):
 		var marker_world_position := _target.get_prompt_position(_interactor)
-		show_panel = camera.is_position_in_frustum(marker_world_position)
-		if show_panel:
+		show_panels = camera.is_position_in_frustum(marker_world_position)
+		if show_panels:
 			_marker_position = camera.unproject_position(marker_world_position)
 			if _nearby_label == null:
 				_clear_rows()
-				_rows.columns = 2
 				_nearby_label = _add_row(PromptRow.new(_target.action_text, [InteractionTarget.INTERACT_ACTION]))
 
 			_nearby_label.text = _target.action_text
-			_panel.queue_redraw()
+			if _target.get_hold_duration() > 0.0:
+				_nearby_label.text = "Hold %s" % _nearby_label.text
+				if _hold_progress > 0.0:
+					_nearby_label.text += " (%d%%)" % floori(_hold_progress * 100.0)
 
-	_panel.visible = show_panel
+	_status_panel.set_target(_target if show_panels else null)
+	_prompt_panel.visible = show_panels
 	show()
 	queue_redraw()
+	_connector_endpoint.queue_redraw()
 
 func _draw() -> void:
 	var camera := get_viewport().get_camera_3d()
@@ -183,20 +170,23 @@ func _draw() -> void:
 		if camera.is_position_in_frustum(marker_world_position):
 			_draw_marker(self, camera.unproject_position(marker_world_position), _marker_alphas[target_id])
 
-	if _panel.visible:
+	if _prompt_panel.visible:
 		draw_line(_marker_position, _get_connector_end(), LINE_COLOR, 1.0, true)
 		_draw_marker(self, _marker_position, 1.0)
 
 func _draw_panel_endpoint() -> void:
-	if is_instance_valid(_active_target):
+	if not _prompt_panel.visible or not is_instance_valid(_interactor):
 		return
 
 	var connector_end := _get_connector_end()
 	if not connector_end.is_equal_approx(_marker_position):
-		_draw_marker(_panel, connector_end - _panel.global_position, 1.0)
+		_draw_marker(_connector_endpoint, connector_end, 1.0)
 
 func _get_connector_end() -> Vector2:
-	var panel_rect := _panel.get_global_rect()
+	var panel_rect := _prompt_panel.get_global_rect()
+	if _status_panel.visible:
+		panel_rect = panel_rect.merge(_status_panel.get_global_rect())
+
 	var center := panel_rect.get_center()
 	var position_y := panel_rect.position.y if _marker_position.y < center.y else panel_rect.end.y
 	return Vector2(center.x, position_y)

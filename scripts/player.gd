@@ -1,21 +1,12 @@
 extends CharacterBody3D
 
-const BoardingLadder = preload("res://scripts/boarding_ladder.gd")
-const InteractionController = preload("res://scripts/interaction_controller.gd")
-const InteractionTarget = preload("res://scripts/interaction_target.gd")
-const PlayerHelmController = preload("res://scripts/player_helm_controller.gd")
-const PlayerLadderController = preload("res://scripts/player_ladder_controller.gd")
+const PlayerMountController = preload("res://scripts/player_mount_controller.gd")
 const ShipDeck = preload("res://scripts/ship_deck.gd")
-const ShipHelm = preload("res://scripts/ship_helm.gd")
-const ShipSailControl = preload("res://scripts/ship_sail_control.gd")
 
 const MAX_LOOK_ANGLE := deg_to_rad(89.0)
 const CROUCH_TRANSITION_TIME := 0.1
 
 const MOUNT_TIME := 0.3
-const LADDER_PUSH_SPEED := 3.2
-const LADDER_PUSH_UP_SPEED := 1.8
-const LADDER_RELEASE_TIME := 0.22
 
 const STEP_PROBE_INSET := 0.02
 const RISER_NORMAL_TOLERANCE := 0.001
@@ -23,8 +14,6 @@ const RISER_NORMAL_TOLERANCE := 0.001
 const FLOAT_EYE_CLEARANCE := 0.4
 const FLOAT_RESPONSE := 6.0
 const SWIM_ACCELERATION := 8.0
-
-enum MovementMode { LOCOMOTION, LADDER, HELM }
 
 @export var water: WaveWater
 
@@ -63,18 +52,16 @@ var platform_transform: Transform3D
 var motion_test := PhysicsTestMotionParameters3D.new()
 var motion_result := PhysicsTestMotionResult3D.new()
 
-var _movement_mode := MovementMode.LOCOMOTION
-var _sail_control: ShipSailControl
-var _ladder_release_remaining := 0.0
+var _attached := false
+var _movement_recovery_remaining := 0.0
 var _dismount_start_roll := 0.0
 var _dismount_progress := 1.0
 
 @onready var camera: Camera3D = $Camera3D
 @onready var collider: CollisionShape3D = $CollisionShape3D
 
-@onready var _interaction_controller: InteractionController = $InteractionController
-@onready var _ladder_controller: PlayerLadderController = $LadderController
-@onready var _helm_controller: PlayerHelmController = $HelmController
+@onready var _interaction_controller: Node = $InteractionController
+@onready var _mount_controller: PlayerMountController = $MountController
 
 @onready var capsule := collider.shape.duplicate() as CapsuleShape3D
 @onready var standing_height := capsule.height
@@ -106,7 +93,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	elif event is InputEventMouseMotion:
 		var yaw: float = -event.screen_relative.x * mouse_sensitivity
-		if _movement_mode == MovementMode.LOCOMOTION:
+		if not _attached:
 			rotate_y(yaw)
 		else:
 			camera.rotation.y += yaw
@@ -123,29 +110,17 @@ func _physics_process(delta: float) -> void:
 		var dismount_ease := smoothstep(0.0, 1.0, _dismount_progress)
 		camera.rotation.z = lerpf(_dismount_start_roll, 0.0, dismount_ease)
 
-	if _movement_mode == MovementMode.HELM:
-		_update_helm(delta)
-		return
+	var was_attached := _attached
+	var platform_velocity := Vector3.ZERO
+	if not was_attached:
+		platform_velocity = _follow_platform(delta)
+		_movement_recovery_remaining = maxf(_movement_recovery_remaining - delta, 0.0)
 
-	if _movement_mode == MovementMode.LADDER:
-		if is_instance_valid(_ladder_controller.mount_target):
-			_update_ladder(delta)
-			return
-		_end_ladder()
-
-	var platform_velocity := _follow_platform(delta)
-	if is_instance_valid(_sail_control):
-		_update_sail_control(delta)
-		_move(delta, platform_velocity, false)
-		return
-
-	_ladder_release_remaining = maxf(_ladder_release_remaining - delta, 0.0)
-	if _ladder_release_remaining == 0.0:
-		_interaction_controller.update(self)
-		if _movement_mode != MovementMode.LOCOMOTION:
-			return
-
-	_move(delta, platform_velocity, not is_instance_valid(_sail_control))
+	var allow_movement_input: bool = _interaction_controller.update(
+		delta, _movement_recovery_remaining == 0.0
+	)
+	if not was_attached and not _attached:
+		_move(delta, platform_velocity, allow_movement_input)
 
 func _move(delta: float, platform_velocity: Vector3, allow_movement_input: bool) -> void:
 	var was_grounded := is_on_floor() or supported_by_step
@@ -156,7 +131,7 @@ func _move(delta: float, platform_velocity: Vector3, allow_movement_input: bool)
 	_update_crouch(delta, swimming)
 
 	var move_input := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
-	if not allow_movement_input or _ladder_release_remaining > 0.0:
+	if not allow_movement_input or _movement_recovery_remaining > 0.0:
 		move_input = Vector2.ZERO
 	var direction := global_basis * Vector3(move_input.x, 0.0, move_input.y)
 	if is_instance_valid(platform):
@@ -217,132 +192,51 @@ func _move(delta: float, platform_velocity: Vector3, allow_movement_input: bool)
 	var step_height := 0.0
 	if supported_by_step or (was_grounded and can_step_up and grounded):
 		step_height = (start_position - global_position).dot(up_direction) * up_direction.y
-	_update_stair_camera(delta, step_height)
+	update_stair_camera(delta, step_height)
 
-func _on_target_interacted(target: InteractionTarget) -> void:
-	var ladder := target as BoardingLadder
-	if ladder != null:
-		_enter_ladder(ladder)
-		_interaction_controller.show_controls(ladder)
-		return
+func is_grounded_on(body: StaticBody3D) -> bool:
+	return platform == body and (is_on_floor() or supported_by_step)
 
-	var helm := target as ShipHelm
-	if helm != null:
-		_enter_helm(helm)
-		_interaction_controller.show_controls(helm)
-		return
-
-	var sail_control := target as ShipSailControl
-	if sail_control != null and platform == sail_control.deck and (is_on_floor() or supported_by_step):
-		_sail_control = sail_control
-		_interaction_controller.show_controls(sail_control)
-
-func _update_sail_control(delta: float) -> void:
-	if (
-		platform != _sail_control.deck
-		or _sail_control.get_distance_squared(self) > _sail_control.interact_reach ** 2
-		or Input.is_action_just_pressed(InteractionTarget.INTERACT_ACTION)
-	):
-		_sail_control = null
-		_interaction_controller.clear_prompt()
-		return
-
-	_sail_control.update_control(delta)
-
-func _enter_ladder(ladder: BoardingLadder) -> void:
-	_ladder_controller.begin(ladder, self, MOUNT_TIME)
-	_movement_mode = MovementMode.LADDER
+func begin_attachment() -> void:
+	_attached = true
 	_set_platform(null)
 	velocity = Vector3.ZERO
 	supported_by_step = false
 
-func _update_ladder(delta: float) -> void:
-	var ladder := _ladder_controller.mount_target
-	var mount_transform := ladder.get_mount_transform()
-	var carried_position := mount_transform * _ladder_controller.local_pose.origin
-	var ladder_velocity := (carried_position - global_position) / delta
+func start_mount(mount_transform: Transform3D, pitch: float) -> void:
+	var local_pose := mount_transform.affine_inverse() * global_transform
+	_mount_controller.begin(local_pose, camera.position.y, pitch - camera.rotation.x)
 
-	var jumping := Input.is_action_just_pressed("jump")
-	var crossed_waypoint := not jumping and _ladder_controller.advance(delta)
-
-	# Follow the ladder pose directly and sweep only movement relative to it.
-	var target := mount_transform * _ladder_controller.local_pose
-	global_transform = Transform3D(target.basis, carried_position)
-	up_direction = mount_transform.basis.y.normalized()
-	_align_collider()
-
-	# Sweep both legs when an update crosses the waypoint, keeping the route clear of the hull.
-	var blocked := false
-	if crossed_waypoint:
-		var waypoint_motion := mount_transform * _ladder_controller.mount_waypoint - carried_position
-		blocked = not waypoint_motion.is_zero_approx() and move_and_collide(waypoint_motion) != null
-
-	var motion := target.origin - global_position
-	if jumping or blocked or (not motion.is_zero_approx() and move_and_collide(motion)):
-		_release_ladder(mount_transform.basis.z, ladder_velocity)
-		return
-
-	if _ladder_controller.has_boarded():
-		_end_ladder(ladder.deck)
-		_refresh_floor_contact()
-
-	_update_stair_camera(delta)
-
-func _end_ladder(deck: ShipDeck = null) -> void:
-	_ladder_controller.end()
-	_interaction_controller.clear_prompt()
-	_resume_locomotion(deck)
-
-func _release_ladder(outward: Vector3, ladder_velocity: Vector3) -> void:
-	_end_ladder()
-	_ladder_release_remaining = LADDER_RELEASE_TIME
-
-	velocity = outward.slide(Vector3.UP).normalized() * LADDER_PUSH_SPEED
-	velocity += Vector3.UP * LADDER_PUSH_UP_SPEED + ladder_velocity
-	move_and_slide()
-
-func _enter_helm(helm: ShipHelm) -> void:
-	_helm_controller.begin(helm, global_transform, camera.position.y, camera.rotation.x)
-	_movement_mode = MovementMode.HELM
-	_set_platform(null)
-	velocity = Vector3.ZERO
-	supported_by_step = false
-
+	begin_attachment()
 	_set_crouch_progress(0.0)
 	stair_camera_offset = 0.0
 
-func _update_helm(delta: float) -> void:
-	var helm := _helm_controller.mount_target
-	if not is_instance_valid(helm):
-		_leave_helm(null)
-		return
+func advance_mount(delta: float, mount_transform: Transform3D) -> void:
+	var pose := mount_transform * _mount_controller.advance(delta, MOUNT_TIME)
+	apply_attachment_pose(pose, mount_transform.basis.y)
 
-	var mount_transform := helm.get_mount_transform()
-	global_transform = mount_transform * _helm_controller.advance(delta, MOUNT_TIME)
-
-	camera.position.y = _helm_controller.get_eye_height(standing_camera_y)
+	camera.position.y = _mount_controller.get_eye_height(standing_camera_y)
 	camera.rotation.x = clampf(
-		camera.rotation.x + _helm_controller.mount_pitch_delta, -MAX_LOOK_ANGLE, MAX_LOOK_ANGLE
+		camera.rotation.x + _mount_controller.mount_pitch_delta, -MAX_LOOK_ANGLE, MAX_LOOK_ANGLE
 	)
 
-	up_direction = mount_transform.basis.y
+func is_mount_ready() -> bool:
+	return _mount_controller.is_mounted()
+
+func apply_attachment_pose(pose: Transform3D, up: Vector3) -> void:
+	global_transform = pose
+	up_direction = up
 	_align_collider()
 
-	if Input.is_action_just_pressed(InteractionTarget.INTERACT_ACTION):
-		_leave_helm(helm.deck)
-		return
+func push_off_attachment(push_velocity: Vector3, recovery_time: float) -> void:
+	end_attachment()
+	_movement_recovery_remaining = recovery_time
 
-	_helm_controller.update_steering()
+	velocity = push_velocity
+	move_and_slide()
 
-func _leave_helm(deck: ShipDeck) -> void:
-	_helm_controller.end()
-	_interaction_controller.clear_prompt()
-	_resume_locomotion(deck)
-	if platform != null:
-		_refresh_floor_contact()
-
-func _resume_locomotion(deck: ShipDeck) -> void:
-	_movement_mode = MovementMode.LOCOMOTION
+func end_attachment(deck: ShipDeck = null) -> void:
+	_attached = false
 
 	# Preserve the view as the body straightens, then ease out the camera's roll.
 	var view_basis := camera.global_basis
@@ -357,6 +251,8 @@ func _resume_locomotion(deck: ShipDeck) -> void:
 	_set_platform(deck)
 	up_direction = platform_transform.basis.y.normalized() if platform != null else Vector3.UP
 	_align_collider()
+	if platform != null:
+		_refresh_floor_contact()
 
 func _refresh_floor_contact() -> void:
 	velocity = -up_direction
@@ -553,7 +449,7 @@ func _cast_ray(from: Vector3, to: Vector3) -> Dictionary:
 	step_probe.collision_mask = collision_mask
 	return get_world_3d().direct_space_state.intersect_ray(step_probe)
 
-func _update_stair_camera(delta: float, step_height := 0.0) -> void:
+func update_stair_camera(delta: float, step_height := 0.0) -> void:
 	stair_camera_offset = stair_camera_offset * exp(-stair_camera_response * delta) + step_height
 
 	var eye_y := standing_camera_y - crouch_drop * crouch_amount

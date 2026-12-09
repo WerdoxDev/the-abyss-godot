@@ -1,10 +1,9 @@
 [gd_scene format=3 uid="uid://c5rtr3arqwynr"]
 
 [ext_resource type="Script" uid="uid://dyfav15o5xrat" path="res://scripts/player.gd" id="1_player"]
-[ext_resource type="Script" uid="uid://8ce5rdx2cn6x" path="res://scripts/player_ladder_controller.gd" id="2_ladder_controller"]
 [ext_resource type="Script" uid="uid://debnmo4tre1ce" path="res://scripts/interaction_controller.gd" id="3_interaction_controller"]
 [ext_resource type="PackedScene" uid="uid://t2stdjh7u0g3" path="res://scenes/interaction_prompt.tscn" id="4_interaction_prompt"]
-[ext_resource type="Script" uid="uid://dfr1qadmns0bc" path="res://scripts/player_helm_controller.gd" id="5_helm_controller"]
+[ext_resource type="Script" uid="uid://dfr1qadmns0bc" path="res://scripts/player_mount_controller.gd" id="5_mount_controller"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_ig7tw"]
 height = 2.5
@@ -33,15 +32,10 @@ shape = SubResource("CapsuleShape3D_ig7tw")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.32350826, 0)
 visible = false
 
-[node name="LadderController" type="Node" parent="." unique_id=649488692]
-script = ExtResource("2_ladder_controller")
-
-[node name="HelmController" type="Node" parent="." unique_id=220304732]
-script = ExtResource("5_helm_controller")
+[node name="MountController" type="Node" parent="." unique_id=220304732]
+script = ExtResource("5_mount_controller")
 
 [node name="InteractionController" type="Node" parent="." unique_id=1637948637]
 script = ExtResource("3_interaction_controller")
 
 [node name="InteractionHUD" parent="InteractionController" unique_id=2075842446 instance=ExtResource("4_interaction_prompt")]
-
-[connection signal="target_interacted" from="InteractionController" to="." method="_on_target_interacted"]

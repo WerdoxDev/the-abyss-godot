@@ -1,11 +1,9 @@
 extends RefCounted
-## An action or adjustment displayed with its input bindings and an optional live value.
+## An action or adjustment displayed with its input bindings.
 
 var label: String
 var actions: Array[StringName]
-var read_value: Callable
 
-func _init(row_label: String, row_actions: Array[StringName], value_reader := Callable()) -> void:
+func _init(row_label: String, row_actions: Array[StringName]) -> void:
 	label = row_label
 	actions = row_actions
-	read_value = value_reader

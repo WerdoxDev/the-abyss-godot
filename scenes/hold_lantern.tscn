@@ -1,6 +1,6 @@
 [gd_scene format=3 uid="uid://ce7mfhxsluc8r"]
 
-[ext_resource type="ArrayMesh" path="res://assets/ship/meshes/hold_lantern.res" id="1_mesh"]
+[ext_resource type="ArrayMesh" uid="uid://t1eplg4tsd71" path="res://assets/ship/meshes/hold_lantern.res" id="1_mesh"]
 [ext_resource type="Material" uid="uid://cgasd4bdsrhin" path="res://assets/ship/lantern_glass.tres" id="2_glass"]
 [ext_resource type="Script" uid="uid://d487kcvo8kfy" path="res://scripts/lantern.gd" id="3_lantern"]
 [ext_resource type="Script" uid="uid://drqi8prqvqb2s" path="res://scripts/interaction_target.gd" id="4_target"]
