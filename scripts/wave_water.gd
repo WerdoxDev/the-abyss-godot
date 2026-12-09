@@ -2,6 +2,7 @@ class_name WaveWater
 extends MeshInstance3D
 
 const FFTWaveBand = preload("res://scripts/fft_wave_band.gd")
+const MAX_WAVE_ZONES := 16 # Match the uniform arrays in water.gdshader.
 # The ship's stepped walls are built on a quarter-meter grid.
 const HOLD_MASK_TEXELS_PER_METER := 4.0
 
@@ -11,6 +12,14 @@ const HOLD_MASK_TEXELS_PER_METER := 4.0
 
 var _elapsed := 0.0
 var _surface_scale := 0.0
+var _zone_shapes := PackedVector4Array()
+var _zone_strengths := PackedFloat32Array()
+var _previous_surface_scale := 0.0
+var _previous_zone_shapes := PackedVector4Array()
+var _previous_zone_strengths := PackedFloat32Array()
+var _scale_change_inverse_delta := 0.0
+var _warned_about_zone_limit := false
+
 var _swell: FFTWaveBand
 var _wind_waves: FFTWaveBand
 
@@ -52,7 +61,7 @@ func _process(_delta: float) -> void:
 
 func _physics_process(delta: float) -> void:
 	_elapsed += delta
-	_update_waves()
+	_update_waves(delta)
 
 func covers_position(world_position: Vector3) -> bool:
 	var local_position := to_local(world_position)
@@ -66,10 +75,10 @@ func covers_position(world_position: Vector3) -> bool:
 ## Returns world-space surface height and vertical water speed at a fixed XZ.
 func sample_surface(world_xz: Vector2) -> Vector2:
 	var surface := Vector2(global_position.y, 0.0)
-	if _swell == null or _surface_scale == 0.0:
+	if _swell == null:
 		return surface
 	if _mesh_spacing.x == 0.0 or _mesh_spacing.y == 0.0:
-		return surface + _sample_bands(world_xz) * _surface_scale
+		return surface + _sample_scaled_bands(world_xz)
 
 	# The GPU displaces the mesh vertices and interpolates over each triangle.
 	# Sample its three corners so buoyancy and swimming see that same surface.
@@ -83,11 +92,10 @@ func sample_surface(world_xz: Vector2) -> Vector2:
 	var sample_z := _sample_mesh_vertex(corner + Vector2(0.0, _mesh_spacing.y))
 	if fraction.x + fraction.y <= 1.0:
 		var first := _sample_mesh_vertex(corner)
-		surface += (first + (sample_x - first) * fraction.x + (sample_z - first) * fraction.y) * _surface_scale
+		surface += first + (sample_x - first) * fraction.x + (sample_z - first) * fraction.y
 	else:
 		var last := _sample_mesh_vertex(corner + _mesh_spacing)
-		surface += (last + (sample_x - last) * (1.0 - fraction.y)
-			+ (sample_z - last) * (1.0 - fraction.x)) * _surface_scale
+		surface += last + (sample_x - last) * (1.0 - fraction.y) + (sample_z - last) * (1.0 - fraction.x)
 
 	return surface
 
@@ -153,15 +161,76 @@ func _bake_hold_mask() -> void:
 
 func _sample_mesh_vertex(local_xz: Vector2) -> Vector2:
 	var world := to_global(Vector3(local_xz.x, 0.0, local_xz.y))
-	return _sample_bands(Vector2(world.x, world.z))
+	return _sample_scaled_bands(Vector2(world.x, world.z))
 
-func _sample_bands(world_xz: Vector2) -> Vector2:
-	return _swell.sample(world_xz) + _wind_waves.sample(world_xz)
+func _sample_scaled_bands(world_xz: Vector2) -> Vector2:
+	var waves := _swell.sample(world_xz) + _wind_waves.sample(world_xz)
+	var scale := _wave_scale_at(world_xz, _surface_scale, _zone_shapes, _zone_strengths)
+	var surface := waves * scale
 
-func _update_waves() -> void:
+	if _scale_change_inverse_delta > 0.0:
+		# A change in scale also moves the surface vertically.
+		var previous_scale := _wave_scale_at(world_xz, _previous_surface_scale,
+			_previous_zone_shapes, _previous_zone_strengths)
+		surface.y += waves.x * (scale - previous_scale) * _scale_change_inverse_delta
+	return surface
+
+func _wave_scale_at(world_xz: Vector2, base_scale: float, shapes: PackedVector4Array,
+		strengths: PackedFloat32Array) -> float:
+	var scale := base_scale
+	for index in shapes.size():
+		var shape := shapes[index]
+		var center := Vector2(shape.x, shape.y)
+		var distance_squared := world_xz.distance_squared_to(center)
+		if distance_squared < shape.w * shape.w:
+			var fade := smoothstep(shape.z, shape.w, sqrt(distance_squared))
+			scale *= lerpf(strengths[index], 1.0, fade)
+	return scale
+
+func _update_waves(delta: float = 0.0) -> void:
+	_update_wave_zones(delta)
 	_swell.update(_elapsed)
 	_wind_waves.update(_elapsed)
 
-	_surface_scale = wave_height_scale
 	if _material != null:
 		_material.set_shader_parameter("wave_height_scale", _surface_scale)
+
+func _update_wave_zones(delta: float) -> void:
+	var shapes := PackedVector4Array()
+	var strengths := PackedFloat32Array()
+	var exceeds_limit := false
+	for child in get_children():
+		var zone := child as WaveZone
+		if zone == null:
+			continue
+
+		zone.advance_strength(delta)
+		if shapes.size() >= MAX_WAVE_ZONES:
+			exceeds_limit = true
+			continue
+
+		var center := zone.global_position
+		shapes.append(Vector4(center.x, center.z, zone.inner_radius, zone.get_outer_radius()))
+		strengths.append(maxf(zone.strength, 0.0))
+
+	if exceeds_limit and not _warned_about_zone_limit:
+		push_warning("Water uses the first %d WaveZone children." % MAX_WAVE_ZONES)
+	_warned_about_zone_limit = exceeds_limit
+
+	var zones_changed := shapes != _zone_shapes or strengths != _zone_strengths
+	_scale_change_inverse_delta = 0.0
+	if delta > 0.0 and (zones_changed or wave_height_scale != _surface_scale):
+		_previous_surface_scale = _surface_scale
+		_previous_zone_shapes = _zone_shapes
+		_previous_zone_strengths = _zone_strengths
+		_scale_change_inverse_delta = 1.0 / delta
+
+	_surface_scale = wave_height_scale
+	if zones_changed:
+		_zone_shapes = shapes
+		_zone_strengths = strengths
+		if _material != null:
+			_material.set_shader_parameter("wave_zone_count", shapes.size())
+			if not shapes.is_empty():
+				_material.set_shader_parameter("wave_zone_shapes", shapes)
+				_material.set_shader_parameter("wave_zone_strengths", strengths)

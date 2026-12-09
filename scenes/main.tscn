@@ -1,10 +1,11 @@
-[gd_scene format=3 uid="uid://wxv00h352p1q"]
+[gd_scene format=4 uid="uid://wxv00h352p1q"]
 
 [ext_resource type="PackedScene" uid="uid://b5vmku83rvju7" path="res://scenes/pirate_ship_kit.tscn" id="1_ig7tw"]
 [ext_resource type="PackedScene" uid="uid://c5rtr3arqwynr" path="res://scenes/player.tscn" id="2_player"]
 [ext_resource type="Script" uid="uid://b3vbda06mqi4b" path="res://scripts/wave_water.gd" id="3_water"]
 [ext_resource type="Shader" uid="uid://chqsex7it3ajv" path="res://shaders/water.gdshader" id="4_water_shader"]
 [ext_resource type="Script" uid="uid://o55socuqs5jn" path="res://scripts/fps_counter.gd" id="5_fps_counter"]
+[ext_resource type="Script" uid="uid://crvd2ay8lfxnl" path="res://scripts/wave_zone.gd" id="6_wave_zone"]
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_ground"]
 size = Vector3(160.4752, 1, 95.2328)
@@ -16,6 +17,9 @@ shader = ExtResource("4_water_shader")
 shader_parameter/swell_uv = Vector2(0, 0)
 shader_parameter/wind_wave_uv = Vector2(0, 0)
 shader_parameter/wave_height_scale = 0.0
+shader_parameter/wave_zone_count = 0
+shader_parameter/wave_zone_shapes = PackedVector4Array(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+shader_parameter/wave_zone_strengths = PackedFloat32Array(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
 shader_parameter/hold_mask_enabled = false
 shader_parameter/hold_mask_bounds = Vector4(0, 0, 0, 0)
 shader_parameter/world_to_hold = Projection(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1)
@@ -118,8 +122,18 @@ script = ExtResource("3_water")
 wave_height_scale = 2.0
 hold_walls = NodePath("../pirate-ship-kit/HoldWalls")
 
+[node name="CalmWater" type="Node3D" parent="Water" unique_id=958411752]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -74.86815, 0, -67.09391)
+script = ExtResource("6_wave_zone")
+strength = 0.0
+
+[node name="RoughWater" type="Node3D" parent="Water" unique_id=1946384874]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 33.322006, 0, -69.5146)
+script = ExtResource("6_wave_zone")
+strength = 3.0
+
 [node name="pirate-ship-kit" parent="." unique_id=51415626 node_paths=PackedStringArray("water") instance=ExtResource("1_ig7tw")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.47096634, -3.60736, -0.3958845)
+transform = Transform3D(0.99939084, 0, 0.034899496, 0, 1, 0, -0.034899496, 0, 0.99939084, -0.47096634, -3.60736, -0.3958845)
 mass = 10000.0
 linear_damp = 0.35
 angular_damp = 0.6
@@ -136,7 +150,7 @@ process_material = SubResource("ParticleProcessMaterial_motes")
 draw_pass_1 = SubResource("QuadMesh_mote")
 
 [node name="Player" parent="." unique_id=564552969 node_paths=PackedStringArray("water") instance=ExtResource("2_player")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.9, -1)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 5.01, -1)
 water = NodePath("../Water")
 jump_speed = 7.0
 
