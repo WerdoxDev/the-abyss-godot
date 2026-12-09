@@ -7,7 +7,7 @@ const ShipDeck = preload("res://scripts/ship_deck.gd")
 @onready var ship: Ship = deck.get_parent()
 @onready var _interaction_point: Marker3D = $InteractionPoint
 
-func get_prompt_position() -> Vector3:
+func get_prompt_position(_interactor: CharacterBody3D) -> Vector3:
 	return _interaction_point.global_position
 
 func get_distance_squared(interactor: CharacterBody3D) -> float:

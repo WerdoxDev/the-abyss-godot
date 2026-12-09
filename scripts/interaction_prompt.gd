@@ -8,6 +8,7 @@ const MARKER_OUTLINE_COLOR := Color(0.10, 0.11, 0.11, 0.9)
 const LINE_COLOR := Color(0.96, 0.95, 0.92, 0.8)
 
 var _target: InteractionTarget
+var _interactor: CharacterBody3D
 var _marker_position := Vector2.ZERO
 var _marker_alpha := 0.0
 
@@ -18,8 +19,9 @@ func _ready() -> void:
 	# Draw the endpoint over the panel background so the full circle stays visible.
 	_panel.draw.connect(_draw_panel_endpoint)
 
-func set_target(target: InteractionTarget, distance: float = INF) -> void:
+func set_target(target: InteractionTarget, distance: float = INF, interactor: CharacterBody3D = null) -> void:
 	_target = target
+	_interactor = interactor
 	if target == null:
 		hide()
 		return
@@ -32,12 +34,12 @@ func set_target(target: InteractionTarget, distance: float = INF) -> void:
 		_marker_alpha = clampf(inverse_lerp(target.marker_reach, target.interact_reach, distance), 0.0, 1.0)
 
 func _process(_delta: float) -> void:
-	if not is_instance_valid(_target):
+	if not is_instance_valid(_target) or not is_instance_valid(_interactor):
 		hide()
 		return
 
 	var camera := get_viewport().get_camera_3d()
-	var marker_world_position := _target.get_prompt_position()
+	var marker_world_position := _target.get_prompt_position(_interactor)
 	if camera == null or not camera.is_position_in_frustum(marker_world_position):
 		hide()
 		return
@@ -61,7 +63,9 @@ func _draw_panel_endpoint() -> void:
 
 func _get_connector_end() -> Vector2:
 	var panel_rect := _panel.get_global_rect()
-	return _marker_position.clamp(panel_rect.position, panel_rect.end)
+	var position_y = panel_rect.position.y if _marker_position.y < panel_rect.position.y + (panel_rect.size.y/2) else panel_rect.position.y + panel_rect.size.y
+	return Vector2(panel_rect.position.x + (panel_rect.size.x/2), position_y);
+	#return _marker_position.clamp(panel_rect.position, panel_rect.end)
 
 func _draw_marker(canvas: CanvasItem, center: Vector2, alpha: float) -> void:
 	var outline := Color(MARKER_OUTLINE_COLOR, MARKER_OUTLINE_COLOR.a * alpha)

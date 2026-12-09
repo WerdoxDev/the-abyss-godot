@@ -2,8 +2,12 @@ class_name WaveWater
 extends MeshInstance3D
 
 const FFTWaveBand = preload("res://scripts/fft_wave_band.gd")
+# The ship's stepped walls are built on a quarter-meter grid.
+const HOLD_MASK_TEXELS_PER_METER := 4.0
 
 @export_range(0.0, 2.0, 0.01, "or_greater") var wave_height_scale := 1.0
+## Mesh whose port and starboard walls define the gap in the rendered water.
+@export var hold_walls: MeshInstance3D
 
 var _elapsed := 0.0
 var _surface_scale := 0.0
@@ -32,6 +36,19 @@ func _ready() -> void:
 		_mesh_spacing = plane.size / Vector2(plane.subdivide_width + 1, plane.subdivide_depth + 1)
 
 	_update_waves()
+
+	set_process(false)
+	if _material != null and is_instance_valid(hold_walls) and hold_walls.mesh != null:
+		_bake_hold_mask()
+
+func _process(_delta: float) -> void:
+	if not is_instance_valid(hold_walls):
+		_material.set_shader_parameter("hold_mask_enabled", false)
+		set_process(false)
+		return
+
+	var world_to_hold := hold_walls.get_global_transform_interpolated().affine_inverse()
+	_material.set_shader_parameter("world_to_hold", world_to_hold)
 
 func _physics_process(delta: float) -> void:
 	_elapsed += delta
@@ -73,6 +90,66 @@ func sample_surface(world_xz: Vector2) -> Vector2:
 			+ (sample_z - last) * (1.0 - fraction.x)) * _surface_scale
 
 	return surface
+
+func _bake_hold_mask() -> void:
+	var bounds := hold_walls.mesh.get_aabb()
+	var corner := Vector2(bounds.position.y, bounds.position.z)
+	var extent := Vector2(bounds.size.y, bounds.size.z)
+	var size := Vector2i((extent * HOLD_MASK_TEXELS_PER_METER).ceil())
+	if size.x == 0 or size.y == 0:
+		return
+
+	# Each YZ texel stores the port and starboard limits of the hold at that height and length.
+	var profile := Image.create_empty(size.x, size.y, false, Image.FORMAT_RGF)
+	profile.fill(Color(bounds.end.x, bounds.position.x, 0.0))
+	var scale := Vector2(size) / extent
+	var faces := hold_walls.mesh.get_faces()
+	for index in range(0, faces.size(), 3):
+		var first := faces[index]
+		var second := faces[index + 1]
+		var third := faces[index + 2]
+		var a := (Vector2(first.y, first.z) - corner) * scale
+		var b := (Vector2(second.y, second.z) - corner) * scale
+		var c := (Vector2(third.y, third.z) - corner) * scale
+		var ab := b - a
+		var ac := c - a
+		var area := ab.cross(ac)
+		if is_zero_approx(area):
+			continue
+
+		var begin := Vector2i(a.min(b).min(c).floor()).max(Vector2i.ZERO)
+		var end := Vector2i(a.max(b).max(c).ceil()).min(size)
+		for row in range(begin.y, end.y):
+			for column in range(begin.x, end.x):
+				var offset := Vector2(column + 0.5, row + 0.5) - a
+				var u := offset.cross(ac) / area
+				var v := ab.cross(offset) / area
+				if u < -0.00001 or v < -0.00001 or u + v > 1.00001:
+					continue
+
+				var x := first.x + u * (second.x - first.x) + v * (third.x - first.x)
+				var limits := profile.get_pixel(column, row)
+				profile.set_pixel(column, row, Color(minf(limits.r, x), maxf(limits.g, x), 0.0))
+
+	# Bridge openings such as portholes between wall samples at the same height.
+	for column in size.x:
+		var previous_row := -1
+		for row in size.y:
+			var limits := profile.get_pixel(column, row)
+			if limits.r >= limits.g:
+				continue
+
+			if previous_row >= 0 and row > previous_row + 1:
+				var previous_limits := profile.get_pixel(column, previous_row)
+				for gap_row in range(previous_row + 1, row):
+					var weight := float(gap_row - previous_row) / float(row - previous_row)
+					profile.set_pixel(column, gap_row, previous_limits.lerp(limits, weight))
+			previous_row = row
+
+	_material.set_shader_parameter("hold_mask", ImageTexture.create_from_image(profile))
+	_material.set_shader_parameter("hold_mask_bounds", Vector4(corner.x, corner.y, extent.x, extent.y))
+	_material.set_shader_parameter("hold_mask_enabled", true)
+	set_process(true)
 
 func _sample_mesh_vertex(local_xz: Vector2) -> Vector2:
 	var world := to_global(Vector3(local_xz.x, 0.0, local_xz.y))

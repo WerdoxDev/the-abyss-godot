@@ -15,22 +15,24 @@ shader = ExtResource("4_water_shader")
 shader_parameter/swell_uv = Vector2(0, 0)
 shader_parameter/wind_wave_uv = Vector2(0, 0)
 shader_parameter/wave_height_scale = 0.0
+shader_parameter/hold_mask_enabled = false
+shader_parameter/hold_mask_bounds = Vector4(0, 0, 0, 0)
+shader_parameter/world_to_hold = Projection(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1)
 shader_parameter/deep_color = Color(0.025, 0.19, 0.26, 1)
 shader_parameter/crest_color = Color(0.11, 0.48, 0.5, 1)
 shader_parameter/grazing_color = Color(0.48, 0.66, 0.72, 1)
+shader_parameter/surface_roughness = 0.2
 
 [sub_resource type="PlaneMesh" id="PlaneMesh_water"]
 size = Vector2(360, 360)
-subdivide_width = 359
-subdivide_depth = 359
+subdivide_width = 479
+subdivide_depth = 479
 
 [sub_resource type="Environment" id="Environment_1bvp3"]
 ssr_enabled = true
 ssao_enabled = true
 ssil_enabled = true
 sdfgi_enabled = true
-sdfgi_use_occlusion = true
-sdfgi_cascades = 8
 glow_enabled = true
 volumetric_fog_enabled = true
 volumetric_fog_density = 0.0262
@@ -38,15 +40,14 @@ volumetric_fog_albedo = Color(0.7065144, 0.88323855, 0.920418, 1)
 volumetric_fog_anisotropy = 0.6
 volumetric_fog_length = 1024.0
 
-[sub_resource type="CameraAttributesPhysical" id="CameraAttributesPhysical_ys2em"]
+[sub_resource type="CameraAttributesPractical" id="CameraAttributesPractical_2f2fy"]
 auto_exposure_enabled = true
-auto_exposure_min_exposure_value = 3.0
-auto_exposure_max_exposure_value = 16.0
+auto_exposure_min_sensitivity = 600.0
 
 [node name="Node3D" type="Node3D" unique_id=36540462]
 
 [node name="DirectionalLight3D" type="DirectionalLight3D" parent="." unique_id=48550772]
-transform = Transform3D(0.8660254, 0.40957603, -0.28678823, 0, 0.57357645, 0.81915206, 0.5, -0.7094065, 0.49673176, 0, 0, 0)
+transform = Transform3D(0.8660254, 0.1545085, -0.4755283, 0, 0.9510565, 0.309017, 0.5, -0.2676166, 0.8236391, 0, 0, 0)
 shadow_enabled = true
 
 [node name="StaticBody3D" type="StaticBody3D" parent="." unique_id=1301774046]
@@ -55,14 +56,15 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 40.475395, -7.624051, -4.2033
 [node name="CollisionShape3D" type="CollisionShape3D" parent="StaticBody3D" unique_id=141067325]
 shape = SubResource("BoxShape3D_ground")
 
-[node name="Water" type="MeshInstance3D" parent="." unique_id=1624443671]
+[node name="Water" type="MeshInstance3D" parent="." unique_id=1624443671 node_paths=PackedStringArray("hold_walls")]
 process_physics_priority = -1
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -1.8, 0)
 material_override = SubResource("ShaderMaterial_water")
 extra_cull_margin = 8.0
 mesh = SubResource("PlaneMesh_water")
 script = ExtResource("3_water")
-wave_height_scale = 10.0
+wave_height_scale = 2.0
+hold_walls = NodePath("../pirate-ship-kit/HoldWalls")
 
 [node name="pirate-ship-kit" parent="." unique_id=51415626 node_paths=PackedStringArray("water") instance=ExtResource("1_ig7tw")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.47096634, -3.60736, -0.3958845)
@@ -79,4 +81,4 @@ water = NodePath("../Water")
 
 [node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=1716125307]
 environment = SubResource("Environment_1bvp3")
-camera_attributes = SubResource("CameraAttributesPhysical_ys2em")
+camera_attributes = SubResource("CameraAttributesPractical_2f2fy")

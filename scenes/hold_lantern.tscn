@@ -1,0 +1,21 @@
+[gd_scene format=3 uid="uid://ce7mfhxsluc8r"]
+
+[ext_resource type="ArrayMesh" path="res://assets/ship/meshes/hold_lantern.res" id="1_mesh"]
+[ext_resource type="Material" uid="uid://cgasd4bdsrhin" path="res://assets/ship/lantern_glass.tres" id="2_glass"]
+[ext_resource type="Script" uid="uid://d487kcvo8kfy" path="res://scripts/lantern.gd" id="3_lantern"]
+
+[node name="Hold Lantern" type="MeshInstance3D" unique_id=833749384]
+layers = 2
+mesh = ExtResource("1_mesh")
+surface_material_override/0 = ExtResource("2_glass")
+script = ExtResource("3_lantern")
+
+[node name="FlameLight" type="OmniLight3D" parent="." unique_id=1753096630]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.125, 0.625, -0.125)
+light_color = Color(1, 0.67, 0.38, 1)
+light_energy = 8.0
+light_size = 0.11
+light_specular = 0.35
+shadow_caster_mask = 4294967293
+omni_range = 10.0
+omni_attenuation = 2.0

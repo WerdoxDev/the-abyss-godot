@@ -9,6 +9,7 @@ const ShipDeck = preload("res://scripts/ship_deck.gd")
 const ShipHelm = preload("res://scripts/ship_helm.gd")
 
 const MAX_LOOK_ANGLE := deg_to_rad(89.0)
+const CROUCH_TRANSITION_TIME := 0.22
 
 const MOUNT_TIME := 0.3
 const LADDER_PUSH_SPEED := 3.2
@@ -47,8 +48,9 @@ enum MovementMode { LOCOMOTION, LADDER, HELM }
 ## Static and animatable bodies on these layers carry the player by their full transform.
 @export_flags_3d_physics var transform_platform_layers := 0
 
-var crouched := false
 var crouch_drop: float
+var crouch_progress := 0.0
+var crouch_amount := 0.0
 
 var stair_camera_offset := 0.0
 var supported_by_step := false
@@ -62,6 +64,8 @@ var motion_result := PhysicsTestMotionResult3D.new()
 
 var _movement_mode := MovementMode.LOCOMOTION
 var _ladder_release_remaining := 0.0
+var _dismount_start_roll := 0.0
+var _dismount_progress := 1.0
 
 @onready var camera: Camera3D = $Camera3D
 @onready var collider: CollisionShape3D = $CollisionShape3D
@@ -70,16 +74,16 @@ var _ladder_release_remaining := 0.0
 @onready var _ladder_controller: PlayerLadderController = $LadderController
 @onready var _helm_controller: PlayerHelmController = $HelmController
 
-@onready var standing_shape := collider.shape as CapsuleShape3D
-@onready var crouching_shape := standing_shape.duplicate() as CapsuleShape3D
+@onready var capsule := collider.shape.duplicate() as CapsuleShape3D
+@onready var standing_height := capsule.height
 @onready var standing_collider_position := collider.position
-@onready var feet_offset_y := standing_collider_position.y - standing_shape.height * 0.5
+@onready var feet_offset_y := standing_collider_position.y - standing_height * 0.5
 
 @onready var standing_camera_y := camera.position.y
 
 func _ready() -> void:
-	crouching_shape.height = clampf(crouch_height, standing_shape.radius * 2.0, standing_shape.height)
-	crouch_drop = standing_shape.height - crouching_shape.height
+	collider.shape = capsule
+	crouch_drop = standing_height - clampf(crouch_height, capsule.radius * 2.0, standing_height)
 
 	platform_floor_layers &= ~transform_platform_layers
 	platform_wall_layers &= ~transform_platform_layers
@@ -112,6 +116,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		)
 
 func _physics_process(delta: float) -> void:
+	if _dismount_progress < 1.0:
+		_dismount_progress = move_toward(_dismount_progress, 1.0, delta / MOUNT_TIME)
+		var dismount_ease := smoothstep(0.0, 1.0, _dismount_progress)
+		camera.rotation.z = lerpf(_dismount_start_roll, 0.0, dismount_ease)
+
 	if _movement_mode == MovementMode.HELM:
 		_update_helm(delta)
 		return
@@ -138,7 +147,7 @@ func _move(delta: float, platform_velocity: Vector3) -> void:
 	var float_height := water_surface.x + FLOAT_EYE_CLEARANCE - standing_camera_y
 	var swim_entry_height := float_height if was_grounded else water_surface.x - feet_offset_y
 	var swimming := global_position.y < swim_entry_height
-	_update_crouch(swimming)
+	_update_crouch(delta, swimming)
 
 	var move_input := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 	if _ladder_release_remaining > 0.0:
@@ -154,12 +163,9 @@ func _move(delta: float, platform_velocity: Vector3) -> void:
 	if swimming:
 		_swim(direction, float_height, water_surface.y, delta)
 	elif was_grounded:
-		var speed := move_speed
-		if crouched:
-			speed *= crouch_speed_multiplier
-		elif Input.is_action_pressed("sprint"):
-			speed *= sprint_speed_multiplier
-		velocity = direction * speed
+		var standing_speed_multiplier := sprint_speed_multiplier if Input.is_action_pressed("sprint") else 1.0
+		var speed_multiplier := lerpf(standing_speed_multiplier, crouch_speed_multiplier, crouch_amount)
+		velocity = direction * move_speed * speed_multiplier
 
 		if jumping:
 			velocity += up_direction * jump_speed
@@ -220,7 +226,7 @@ func _on_target_interacted(target: InteractionTarget) -> void:
 		_interaction_controller.clear_prompt()
 
 func _enter_ladder(ladder: BoardingLadder) -> void:
-	_ladder_controller.begin(ladder, global_transform)
+	_ladder_controller.begin(ladder, self, MOUNT_TIME)
 	_movement_mode = MovementMode.LADDER
 	_set_platform(null)
 	velocity = Vector3.ZERO
@@ -233,8 +239,7 @@ func _update_ladder(delta: float) -> void:
 	var ladder_velocity := (carried_position - global_position) / delta
 
 	var jumping := Input.is_action_just_pressed("jump")
-	if not jumping:
-		_ladder_controller.advance(delta, MOUNT_TIME)
+	var crossed_waypoint := not jumping and _ladder_controller.advance(delta)
 
 	# Follow the ladder pose directly and sweep only movement relative to it.
 	var target := mount_transform * _ladder_controller.local_pose
@@ -242,8 +247,14 @@ func _update_ladder(delta: float) -> void:
 	up_direction = mount_transform.basis.y.normalized()
 	_align_collider()
 
-	var motion := target.origin - carried_position
-	if jumping or (not motion.is_zero_approx() and move_and_collide(motion)):
+	# Sweep both legs when an update crosses the waypoint, keeping the route clear of the hull.
+	var blocked := false
+	if crossed_waypoint:
+		var waypoint_motion := mount_transform * _ladder_controller.mount_waypoint - carried_position
+		blocked = not waypoint_motion.is_zero_approx() and move_and_collide(waypoint_motion) != null
+
+	var motion := target.origin - global_position
+	if jumping or blocked or (not motion.is_zero_approx() and move_and_collide(motion)):
 		_release_ladder(mount_transform.basis.z, ladder_velocity)
 		return
 
@@ -272,10 +283,7 @@ func _enter_helm(helm: ShipHelm) -> void:
 	velocity = Vector3.ZERO
 	supported_by_step = false
 
-	crouched = false
-	collider.shape = standing_shape
-	_position_collider()
-
+	_set_crouch_progress(0.0)
 	stair_camera_offset = 0.0
 
 func _update_helm(delta: float) -> void:
@@ -310,10 +318,15 @@ func _leave_helm(deck: ShipDeck) -> void:
 func _resume_locomotion(deck: ShipDeck) -> void:
 	_movement_mode = MovementMode.LOCOMOTION
 
-	var view_back := camera.global_basis.z
+	# Preserve the view as the body straightens, then ease out the camera's roll.
+	var view_basis := camera.global_basis
+	var view_back := view_basis.z
 	global_rotation = Vector3(0.0, atan2(view_back.x, view_back.z), 0.0)
-	camera.rotation = Vector3(-asin(clampf(view_back.y, -1.0, 1.0)), 0.0, 0.0)
-	stair_camera_offset = camera.position.y - standing_camera_y
+	var pitch := atan2(-view_back.y, Vector2(view_back.x, view_back.z).length())
+	_dismount_start_roll = global_basis.x.signed_angle_to(view_basis.x, view_back)
+	_dismount_progress = 0.0
+	camera.rotation = Vector3(pitch, 0.0, _dismount_start_roll)
+	stair_camera_offset = camera.position.y - (standing_camera_y - crouch_drop * crouch_amount)
 
 	_set_platform(deck)
 	up_direction = platform_transform.basis.y.normalized() if platform != null else Vector3.UP
@@ -517,8 +530,7 @@ func _cast_ray(from: Vector3, to: Vector3) -> Dictionary:
 func _update_stair_camera(delta: float, step_height := 0.0) -> void:
 	stair_camera_offset = stair_camera_offset * exp(-stair_camera_response * delta) + step_height
 
-	var height_drop := crouch_drop if crouched else 0.0
-	var eye_y := standing_camera_y - height_drop
+	var eye_y := standing_camera_y - crouch_drop * crouch_amount
 	var room_below := clampf(eye_y - feet_offset_y - camera.near, 0.0, max_step_height)
 	var room_above := max_step_height
 
@@ -540,20 +552,23 @@ func _align_collider() -> void:
 		_position_collider()
 
 func _position_collider() -> void:
-	var center_drop := crouch_drop * 0.5 if crouched else 0.0
+	var center_drop := (standing_height - capsule.height) * 0.5
 	collider.position = collider.basis * (standing_collider_position - Vector3.UP * center_drop)
 
-func _update_crouch(swimming: bool) -> void:
-	var wants_crouch := not swimming and Input.is_action_pressed("crouch")
-	if wants_crouch == crouched:
+func _update_crouch(delta: float, swimming: bool) -> void:
+	var target := 1.0 if not swimming and Input.is_action_pressed("crouch") else 0.0
+	if crouch_progress == target:
 		return
 
-	# Sweeping the short capsule upward checks the space the taller capsule adds.
-	var stand_motion := up_direction * crouch_drop
-	if not wants_crouch and crouch_drop > 0.0 and test_move(global_transform, stand_motion):
+	# Sweep the current capsule through the space it would occupy at standing height.
+	var remaining_rise := standing_height - capsule.height
+	if target == 0.0 and remaining_rise > 0.0 and test_move(global_transform, up_direction * remaining_rise):
 		return
 
-	crouched = wants_crouch
-	stair_camera_offset = 0.0
-	collider.shape = crouching_shape if crouched else standing_shape
+	_set_crouch_progress(move_toward(crouch_progress, target, delta / CROUCH_TRANSITION_TIME))
+
+func _set_crouch_progress(progress: float) -> void:
+	crouch_progress = progress
+	crouch_amount = smoothstep(0.0, 1.0, progress)
+	capsule.height = standing_height - crouch_drop * crouch_amount
 	_position_collider()

@@ -31,11 +31,12 @@ shape = SubResource("CapsuleShape3D_ig7tw")
 
 [node name="OmniLight3D" type="OmniLight3D" parent="." unique_id=8329304]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.32350826, 0)
+visible = false
 
 [node name="LadderController" type="Node" parent="." unique_id=649488692]
 script = ExtResource("2_ladder_controller")
 
-[node name="HelmController" type="Node" parent="."]
+[node name="HelmController" type="Node" parent="." unique_id=220304732]
 script = ExtResource("5_helm_controller")
 
 [node name="InteractionController" type="Node" parent="." unique_id=1637948637]

@@ -14,11 +14,19 @@ func clear_prompt() -> void:
 	_prompt.set_target(null)
 
 func update(interactor: CharacterBody3D) -> void:
+	var camera := get_viewport().get_camera_3d()
+	if camera == null:
+		clear_prompt()
+		return
+
 	var nearest: InteractionTarget
 	var nearest_distance_squared := INF
 	var nearest_in_reach := false
 
 	for target: InteractionTarget in get_tree().get_nodes_in_group(InteractionTarget.GROUP):
+		if not camera.is_position_in_frustum(target.get_prompt_position(interactor)):
+			continue
+
 		var distance_squared := target.get_distance_squared(interactor)
 		var marker_reach := maxf(target.marker_reach, target.interact_reach)
 		if distance_squared > marker_reach * marker_reach:
@@ -35,7 +43,7 @@ func update(interactor: CharacterBody3D) -> void:
 		nearest_distance_squared = distance_squared
 		nearest_in_reach = in_reach
 
-	_prompt.set_target(nearest, sqrt(nearest_distance_squared))
+	_prompt.set_target(nearest, sqrt(nearest_distance_squared), interactor)
 
 	if nearest_in_reach and Input.is_action_just_pressed(INTERACT_ACTION):
 		target_interacted.emit(nearest)

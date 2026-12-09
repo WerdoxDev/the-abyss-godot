@@ -13,7 +13,7 @@ const GROUP := &"interaction_targets"
 func _ready() -> void:
 	add_to_group(GROUP)
 
-func get_prompt_position() -> Vector3:
+func get_prompt_position(_interactor: CharacterBody3D) -> Vector3:
 	return global_position
 
 ## Override for custom reach or clearance checks. Return INF for an unavailable target.
