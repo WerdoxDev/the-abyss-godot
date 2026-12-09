@@ -8,6 +8,7 @@
 [ext_resource type="Script" uid="uid://dd03e2pv5rv02" path="res://scripts/ship_sail_control.gd" id="6_sail_control"]
 [ext_resource type="Script" uid="uid://h17ox6jnlxjw" path="res://scripts/ship_capstan.gd" id="7_capstan"]
 [ext_resource type="Script" uid="uid://cw2qs8dvg8p6l" path="res://scripts/ship_sail_rigging.gd" id="8_sail_rigging"]
+[ext_resource type="Script" uid="uid://thqucff0owgv" path="res://scripts/water_foam.gd" id="water_foam"]
 [ext_resource type="ArrayMesh" uid="uid://c5lfxtsnwp7c8" path="res://assets/ship/meshes/starboard_stern_boarding_ladder.res" id="32_ukv4f"]
 [ext_resource type="ArrayMesh" uid="uid://bevk5jxg1v6kp" path="res://assets/ship/meshes/port_stern_boarding_ladder.res" id="33_sjdbd"]
 [ext_resource type="ArrayMesh" uid="uid://n4i6a6jj2hmo" path="res://assets/ship/meshes/bowsprit.res" id="bowsprit"]
@@ -18,10 +19,10 @@
 [ext_resource type="ArrayMesh" uid="uid://w7jg3uv1hkn3" path="res://assets/ship/meshes/cargo_barrel.res" id="cargo_barrel"]
 [ext_resource type="ArrayMesh" uid="uid://b6o62lr2rbhde" path="res://assets/ship/meshes/cargo_crate.res" id="cargo_crate"]
 [ext_resource type="ArrayMesh" uid="uid://bcyvhsuin4vvv" path="res://assets/ship/meshes/foremast.res" id="foremast"]
-[ext_resource type="ArrayMesh" uid="uid://glb5ausfymx5" path="res://assets/ship/meshes/fore_sail.res" id="fore_sail"]
-[ext_resource type="ArrayMesh" uid="uid://c1lj5nqsiab1m" path="res://assets/ship/meshes/fore_sail_25.res" id="fore_sail_25"]
-[ext_resource type="ArrayMesh" uid="uid://coql24t0gvxpo" path="res://assets/ship/meshes/fore_sail_50.res" id="fore_sail_50"]
-[ext_resource type="ArrayMesh" uid="uid://b6tsmvpt34mcx" path="res://assets/ship/meshes/fore_sail_75.res" id="fore_sail_75"]
+[ext_resource type="ArrayMesh" uid="uid://ckpufm7kxacb2" path="res://assets/ship/meshes/fore_sail.res" id="fore_sail"]
+[ext_resource type="ArrayMesh" uid="uid://bll0gt5o1jlrr" path="res://assets/ship/meshes/fore_sail_25.res" id="fore_sail_25"]
+[ext_resource type="ArrayMesh" uid="uid://iqelh06sdbkw" path="res://assets/ship/meshes/fore_sail_50.res" id="fore_sail_50"]
+[ext_resource type="ArrayMesh" uid="uid://botxfc3lkxgxt" path="res://assets/ship/meshes/fore_sail_75.res" id="fore_sail_75"]
 [ext_resource type="ArrayMesh" uid="uid://pb6es1m3tgaq" path="res://assets/ship/meshes/fore_sail_furled.res" id="fore_sail_furled"]
 [ext_resource type="ArrayMesh" uid="uid://qyfplueb4pvp" path="res://assets/ship/meshes/fore_yard.res" id="fore_yard"]
 [ext_resource type="ArrayMesh" uid="uid://bjxdd1yqvn8re" path="res://assets/ship/meshes/hatch_rails.res" id="hatch_rails"]
@@ -33,15 +34,17 @@
 [ext_resource type="ArrayMesh" uid="uid://jsji6oq36mk" path="res://assets/ship/meshes/hull_and_bulwarks.res" id="hull_and_bulwarks"]
 [ext_resource type="ArrayMesh" uid="uid://bhlj25icipod3" path="res://assets/ship/meshes/mainmast.res" id="mainmast"]
 [ext_resource type="ArrayMesh" uid="uid://b6lbnvpobxs4t" path="res://assets/ship/meshes/main_deck.res" id="main_deck"]
-[ext_resource type="ArrayMesh" uid="uid://c3qrfe75ykh2y" path="res://assets/ship/meshes/main_sail.res" id="main_sail"]
-[ext_resource type="ArrayMesh" uid="uid://cen155g4ve0v0" path="res://assets/ship/meshes/main_sail_25.res" id="main_sail_25"]
-[ext_resource type="ArrayMesh" uid="uid://tla4pqenjurr" path="res://assets/ship/meshes/main_sail_50.res" id="main_sail_50"]
-[ext_resource type="ArrayMesh" uid="uid://bmxhccgudbsse" path="res://assets/ship/meshes/main_sail_75.res" id="main_sail_75"]
+[ext_resource type="ArrayMesh" uid="uid://tmq7naq8cc7l" path="res://assets/ship/meshes/main_sail.res" id="main_sail"]
+[ext_resource type="ArrayMesh" uid="uid://wv4jup0c4xbo" path="res://assets/ship/meshes/main_sail_25.res" id="main_sail_25"]
+[ext_resource type="ArrayMesh" uid="uid://b4lwqdgmnelt2" path="res://assets/ship/meshes/main_sail_50.res" id="main_sail_50"]
+[ext_resource type="ArrayMesh" uid="uid://b2yjh05f11h8y" path="res://assets/ship/meshes/main_sail_75.res" id="main_sail_75"]
 [ext_resource type="ArrayMesh" uid="uid://dj200i6c3n4nl" path="res://assets/ship/meshes/main_sail_furled.res" id="main_sail_furled"]
 [ext_resource type="ArrayMesh" uid="uid://crxx06fl73k7s" path="res://assets/ship/meshes/main_yard.res" id="main_yard"]
 [ext_resource type="ArrayMesh" uid="uid://cgguqxaxsp4ks" path="res://assets/ship/meshes/pennant.res" id="pennant"]
 [ext_resource type="ArrayMesh" uid="uid://bkfh7n18lg764" path="res://assets/ship/meshes/port_helm_stair.res" id="port_helm_stair"]
 [ext_resource type="ArrayMesh" uid="uid://stgna86ngwxq" path="res://assets/ship/meshes/rudder.res" id="rudder"]
+[ext_resource type="Texture2D" uid="uid://dvy6np3kay5t3" path="res://assets/ship/pirate-ship-kit-export_Voxel Palette.png" id="sail_palette"]
+[ext_resource type="Shader" uid="uid://2m68qhj1pq54" path="res://shaders/sail_ripple.gdshader" id="sail_ripple"]
 [ext_resource type="ArrayMesh" uid="uid://b6jmhxl7wyqr7" path="res://assets/ship/meshes/sail_winch.res" id="sail_winch"]
 [ext_resource type="PackedScene" uid="uid://3mx6g4j77aou" path="res://scenes/stern_lantern.tscn" id="stern_lantern"]
 [ext_resource type="ArrayMesh" uid="uid://cr44gcqkqdlmv" path="res://assets/ship/meshes/supply_chest.res" id="supply_chest"]
@@ -104,6 +107,13 @@ size = Vector3(1, 1, 2.375)
 
 [sub_resource type="ConvexPolygonShape3D" id="ConvexPolygonShape3D_hrecr"]
 points = PackedVector3Array(6.375, 7.249437, 8.24765, 6.375, 6.999853, 8.24765, 6.375, 8.749241, 1.9997063, 6.1241436, 8.749241, 8.24765, 5.6249266, 10.998947, 10.247356, 6.1241436, 7.249437, 10.247356, 5.8745356, 4.249829, 8.24765, 6.375, 6.999853, -5.5014687, 6.1241436, 6.999853, 10.247356, 5.6249266, 4.249829, 10.247356, 6.375, 8.749241, -5.5014687, 4.874853, 11.75, 13.997944, 5.37407, 10.998947, 11.749413, 5.8745356, 7.249437, 11.749413, 5.6249266, 10.998947, 7.4981403, 4.874853, 2.7488742, 8.24765, 5.8745356, 4.249829, -5.5014687, 4.874853, 2.9996085, 10.247356, 6.1241436, 6.999853, -8.00186, 5.8745356, 6.999853, 11.749413, 5.37407, 4.249829, 11.749413, 6.1241436, 7.249437, -8.00186, 6.1241436, 8.749241, -7.501175, 4.3743887, 11.75, 14.747454, 5.124462, 7.249437, 13.997944, 5.37407, 7.249437, 13.497259, 5.6249266, 7.249437, 12.747747, 4.874853, 11.75, 13.497259, 4.874853, 8.999975, -10.502252, 4.6239967, 8.999975, -11.002937, 4.3743887, 8.999975, -11.500587, 3.6243153, 8.999975, -12.501958, 4.1247797, 1.9989722, 10.247356, 4.874853, 2.7488742, -5.5014687, 4.874853, 2.9996085, -7.7530346, 5.6249266, 4.249829, -7.7530346, 4.6239967, 2.9996085, 11.749413, 4.1247797, 2.4992902, 12.747747, 4.1247797, 2.2497063, 11.749413, 5.124462, 4.4994125, -9.500881, 5.37407, 6.999853, -10.001566, 5.6249266, 6.999853, 12.747747, 5.124462, 4.4994125, 13.497259, 5.37407, 7.249437, -10.001566, 4.1247797, 11.75, 14.999313, 5.124462, 6.999853, 13.997944, 5.37407, 6.999853, 13.497259, -4.876101, 11.75, 13.497259, 1.8745594, 8.999975, -14.252839, 1.6249514, 8.999975, -14.501664, 1.374095, 8.999975, -14.750489, 0.62402153, 8.999975, -15.251175, 0.1248045, 8.999975, -15.5, 4.874853, 7.249437, -11.002937, 4.6239967, 7.249437, -11.500587, 3.8739233, 7.249437, -12.501958, 3.3747063, 7.249437, -13.002643, 3.3747063, 1.24907, 8.24765, 3.3747063, 1.4998043, 11.749413, 4.1247797, 1.9989722, -7.7530346, 3.6243153, 1.9989722, -9.252056, 4.3743887, 3.2491925, 13.497259, 3.8739233, 2.4992902, 13.497259, 3.6243153, 1.9989722, 12.747747, 3.3747063, 2.2497063, -10.250391, 2.8742418, 1.9989722, -11.002937, 2.3737764, 1.7493882, -11.752447, 4.1247797, 4.249829, -11.251762, 4.874853, 4.4994125, -10.001566, 4.874853, 6.999853, -11.002937, 4.874853, 4.4994125, 13.997944, 3.1238499, 11.75, 15.5, 4.1247797, 6.749119, 14.999313, 4.3743887, 6.749119, 14.747454, -5.6261744, 10.998947, 7.4981403, -4.876101, 11.75, 13.997944, -0.1260519, 8.999975, -15.5, -0.62526894, 8.999975, -15.251175, -1.3753424, 8.999975, -14.750489, -1.6261988, 8.999975, -14.501664, -1.8758073, 8.999975, -14.252839, -3.6255627, 8.999975, -12.501958, 2.8742418, 7.249437, -13.500294, 1.374095, 6.749119, -14.750489, 0.62402153, 6.749119, -15.251175, 0.1248045, 6.749119, -15.5, 4.6239967, 6.999853, -11.500587, 3.8739233, 6.999853, -12.501958, 3.3747063, 6.999853, -13.002643, 2.8742418, 0.9994861, 10.247356, 1.8745594, 0.49916798, 10.247356, 3.3747063, 1.24907, -5.5014687, 3.3747063, 1.7493882, 12.498922, 2.6246328, 0.9994861, 11.248728, 2.8742418, 0.9994861, -7.7530346, 2.6246328, 0.9994861, -8.75137, 2.3737764, 0.9994861, -9.752741, 2.3737764, 1.24907, -10.502252, 2.6246328, 1.4998043, -10.502252, 4.1247797, 3.2491925, 13.997944, -3.8751712, 2.4992902, 13.497259, 3.8739233, 2.7488742, 13.749119, 2.1241684, 1.9989722, -12.253132, 2.3737764, 2.4992902, -12.501958, 3.8739233, 4.249829, -11.752447, 2.1241684, 0.9994861, -10.250391, 1.8745594, 0.7499021, -9.752741, 4.3743887, 4.4994125, -11.002937, 3.8739233, 4.249829, 14.999313, -3.1250978, 11.75, 15.5, 3.1238499, 6.749119, 15.5, -6.1253915, 8.749241, -7.501175, -6.375, 8.749241, -5.5014687, -5.6261744, 10.998947, 10.247356, -4.375636, 8.999975, -11.500587, -4.6252446, 8.999975, -11.002937, -4.876101, 8.999975, -10.502252, -5.375318, 10.998947, 11.749413, -5.875783, 7.249437, 11.749413, -5.6261744, 7.249437, 12.747747, -5.375318, 7.249437, 13.497259, -5.1257095, 7.249437, 13.997944, -4.375636, 11.75, 14.747454, -0.1260519, 6.749119, -15.5, -0.62526894, 6.749119, -15.251175, -1.3753424, 6.749119, -14.750489, -2.8754892, 7.249437, -13.500294, -3.3759544, 7.249437, -13.002643, -3.8751712, 7.249437, -12.501958, 2.8742418, 6.999853, -13.500294, 1.1244864, 4.7489967, -14.750489, 0.374413, 4.9997306, -15.251175, 3.1238499, 4.4994125, -12.750783, 2.6246328, 4.249829, -13.251469, 1.374095, 0.24958399, 9.749706, 0.8748779, 0, 8.24765, 1.8745594, 0.49916798, -7.7530346, -3.3759544, 1.7493882, 12.498922, -2.6258807, 0.9994861, 11.248728, 2.1241684, 0.7499021, -9.252056, 3.8739233, 3.2491925, 14.246769, -3.8751712, 2.7488742, 13.749119, -4.126028, 3.2491925, 13.997944, -4.375636, 3.2491925, 13.497259, -4.126028, 2.4992902, 12.747747, -3.6255627, 1.9989722, 12.747747, 3.6243153, 3.4999266, 14.498629, 2.1241684, 2.4992902, -12.750783, -2.1254158, 1.9989722, -12.253132, 1.374095, 3.7495105, -14.252839, 1.6249514, 0.49916798, -9.000196, 0.62402153, 0, -7.7530346, -1.8758073, 0.7499021, -9.752741, 2.8742418, 5.249315, 15.5, -3.8751712, 4.249829, 14.999313, -3.1250978, 6.749119, 15.5, -4.126028, 11.75, 14.999313, -5.375318, 7.249437, -10.001566, -6.1253915, 7.249437, -8.00186, -6.375, 8.749241, 1.9997063, -6.375, 6.999853, -5.5014687, -6.1253915, 8.749241, 8.24765, -6.375, 7.249437, 8.24765, -6.1253915, 7.249437, 10.247356, -4.6252446, 7.249437, -11.500587, -4.876101, 7.249437, -11.002937, -5.875783, 6.999853, 11.749413, -5.6261744, 6.999853, 12.747747, -5.375318, 6.999853, 13.497259, -5.1257095, 6.999853, 13.997944, -0.37566042, 4.9997306, -15.251175, -1.1257339, 4.7489967, -14.750489, -2.8754892, 6.999853, -13.500294, -3.3759544, 6.999853, -13.002643, -3.8751712, 6.999853, -12.501958, 2.3737764, 4.249829, -13.500294, 0.62402153, 4.4994125, -15.002349, -1.3753424, 0.24958399, 9.749706, 0.62402153, 0, 9.249022, 0.8748779, 0, -5.5014687, 1.374095, 0.24958399, -7.7530346, -3.3759544, 1.4998043, 11.749413, -2.8754892, 0.9994861, 10.247356, -1.8758073, 0.49916798, 10.247356, -3.6255627, 3.4999266, 14.498629, -3.8751712, 3.2491925, 14.246769, -4.876101, 4.4994125, 13.997944, -5.1257095, 4.4994125, 13.497259, -5.375318, 4.249829, 11.749413, -4.6252446, 2.9996085, 11.749413, -4.876101, 2.9996085, 10.247356, -4.126028, 2.2497063, 11.749413, -2.3750243, 1.7493882, -11.752447, -2.3750243, 2.4992902, -12.501958, -2.1254158, 2.4992902, -12.750783, -1.3753424, 3.7495105, -14.252839, -0.62526894, 0, -7.7530346, -1.6261988, 0.49916798, -9.000196, -2.1254158, 0.7499021, -9.252056, -2.3750243, 0.9994861, -9.752741, -2.1254158, 0.9994861, -10.250391, -2.8754892, 5.249315, 15.5, -4.126028, 6.749119, 14.999313, -4.375636, 6.749119, 14.747454, -5.375318, 6.999853, -10.001566, -6.1253915, 6.999853, -8.00186, -5.875783, 4.249829, -5.5014687, -6.375, 6.999853, 8.24765, -6.1253915, 6.999853, 10.247356, -4.6252446, 6.999853, -11.500587, -4.876101, 6.999853, -11.002937, -5.6261744, 4.249829, 10.247356, -0.62526894, 4.4994125, -15.002349, -2.3750243, 4.249829, -13.500294, -2.6258807, 4.249829, -13.251469, -3.1250978, 4.4994125, -12.750783, -3.8751712, 4.249829, -11.752447, -0.62526894, 0, 9.249022, -0.87612534, 0, 8.24765, -4.126028, 1.9989722, 10.247356, -3.3759544, 1.24907, 8.24765, -1.8758073, 0.49916798, -7.7530346, -5.875783, 4.249829, 8.24765, -4.876101, 2.7488742, 8.24765, -2.3750243, 1.24907, -10.502252, -2.6258807, 1.4998043, -10.502252, -3.6255627, 1.9989722, -9.252056, -2.8754892, 1.9989722, -11.002937, -5.1257095, 4.4994125, -9.500881, -4.126028, 4.249829, -11.251762, -1.3753424, 0.24958399, -7.7530346, -0.87612534, 0, -5.5014687, -2.8754892, 0.9994861, -7.7530346, -2.6258807, 0.9994861, -8.75137, -4.126028, 1.9989722, -7.7530346, -5.6261744, 4.249829, -7.7530346, -4.876101, 2.7488742, -5.5014687, -4.876101, 2.9996085, -7.7530346, -4.375636, 4.4994125, -11.002937, -4.876101, 4.4994125, -10.001566, -3.3759544, 1.24907, -5.5014687, -3.3759544, 2.2497063, -10.250391)
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_sail_ripple"]
+resource_name = "Sail Ripple"
+render_priority = 0
+shader = ExtResource("sail_ripple")
+shader_parameter/palette = ExtResource("sail_palette")
+shader_parameter/ripple_strength = 0.35
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_rope_guide"]
 albedo_color = Color(0.27, 0.17, 0.1, 1)
@@ -289,6 +299,10 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.9, 0.82, 12.5)
 [node name="Hull and Bulwarks" type="MeshInstance3D" parent="." unique_id=1199971697]
 mesh = ExtResource("hull_and_bulwarks")
 
+[node name="WaterFoam" type="Node" parent="Hull and Bulwarks"]
+script = ExtResource("water_foam")
+width = 1.35
+
 [node name="HoldWalls" type="MeshInstance3D" parent="." unique_id=1942868073]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.25, 0.5)
 mesh = ExtResource("3_sjdbd")
@@ -362,6 +376,9 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.125, 20.25, 3.5)
 mesh = ExtResource("main_yard")
 
 [node name="Main Sail" type="MeshInstance3D" parent="Main Yard" unique_id=427592414]
+material_override = SubResource("ShaderMaterial_sail_ripple")
+extra_cull_margin = 1.0
+instance_shader_parameters/rope_anchor = Vector2(4.375, -0.9)
 mesh = ExtResource("main_sail_furled")
 
 [node name="LengthGuide" type="MeshInstance3D" parent="Main Yard/Main Sail" unique_id=541892151]
@@ -380,6 +397,10 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.125, 17.25, -11.5)
 mesh = ExtResource("fore_yard")
 
 [node name="Fore Sail" type="MeshInstance3D" parent="Fore Yard" unique_id=345548645]
+material_override = SubResource("ShaderMaterial_sail_ripple")
+extra_cull_margin = 1.0
+instance_shader_parameters/ripple_phase = 1.7
+instance_shader_parameters/rope_anchor = Vector2(2.875, -0.9)
 mesh = ExtResource("fore_sail_furled")
 
 [node name="LengthGuide" type="MeshInstance3D" parent="Fore Yard/Fore Sail" unique_id=1474071012]

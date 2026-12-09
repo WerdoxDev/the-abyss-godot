@@ -70,10 +70,12 @@ func update_lines(length_step: int) -> void:
 	_lines.mesh = ropes.build()
 
 func _add_sail_drop(ropes: RopeMesh, guide: Node3D, hem: Vector2) -> void:
-	var sail := guide.get_parent_node_3d()
+	var sail := guide.get_parent_node_3d() as MeshInstance3D
 	var start := to_local(guide.global_position)
 	var end := to_local(sail.to_global(Vector3(guide.position.x, hem.x, hem.y)))
 	var aft := to_local(sail.to_global(guide.position + Vector3.BACK)) - start
+
+	sail.set_instance_shader_parameter(&"rope_anchor", Vector2(guide.position.x, hem.x))
 	_add_rope(ropes, start, end, aft * 0.8, LENGTH_ROPE_RADIUS, LENGTH_ROPE_COLOR)
 
 func _add_rope(ropes: RopeMesh, start: Vector3, end: Vector3, sag: Vector3, radius: float, color: Color) -> void:

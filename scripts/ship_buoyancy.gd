@@ -74,6 +74,10 @@ func step_sail_length(step_delta: int) -> void:
 	_sail_length_step = next_step
 	_main_sail.mesh = main_sail_meshes[_sail_length_step]
 	_fore_sail.mesh = fore_sail_meshes[_sail_length_step]
+
+	var ripple_exposure := float(_sail_length_step) / MAX_SAIL_LENGTH_STEP
+	_main_sail.set_instance_shader_parameter(&"ripple_exposure", ripple_exposure)
+	_fore_sail.set_instance_shader_parameter(&"ripple_exposure", ripple_exposure)
 	_sail_rigging.update_lines(_sail_length_step)
 
 func _physics_process(delta: float) -> void:

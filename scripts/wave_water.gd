@@ -3,7 +3,9 @@ extends MeshInstance3D
 
 const FFTWaveBand = preload("res://scripts/fft_wave_band.gd")
 const WaterLodMesh = preload("res://scripts/water_lod_mesh.gd")
+const WaterMeshProfile = preload("res://scripts/water_mesh_profile.gd")
 const MAX_WAVE_ZONES := 16 # Match the uniform arrays in water.gdshader.
+const MAX_FOAM_SOURCES := 16 # Match the uniform arrays in water.gdshader.
 # The ship's stepped walls are built on a quarter-meter grid.
 const HOLD_MASK_TEXELS_PER_METER := 4.0
 
@@ -39,6 +41,8 @@ var _mesh_spacing := Vector2.ZERO
 var _lod_mesh: MeshInstance3D
 var _lod_snap_step := 0.0
 var _hold_mask_active := false
+var _foam_profiles: Array[Image] = []
+var _warned_about_foam_limit := false
 
 @onready var _material := material_override as ShaderMaterial
 
@@ -65,22 +69,23 @@ func _ready() -> void:
 
 	if _material != null and is_instance_valid(hold_walls) and hold_walls.mesh != null:
 		_bake_hold_mask()
-	set_process(_lod_mesh != null or _hold_mask_active)
+	set_process(_lod_mesh != null or _material != null)
 
 func _process(_delta: float) -> void:
 	if _lod_mesh != null:
 		_update_lod_center()
 
-	if not _hold_mask_active:
+	if _material == null:
 		return
-	if not is_instance_valid(hold_walls):
-		_material.set_shader_parameter("hold_mask_enabled", false)
-		_hold_mask_active = false
-		set_process(_lod_mesh != null)
-		return
+	_update_foam_sources()
 
-	var world_to_hold := hold_walls.get_global_transform_interpolated().affine_inverse()
-	_material.set_shader_parameter("world_to_hold", world_to_hold)
+	if _hold_mask_active:
+		if is_instance_valid(hold_walls):
+			var world_to_hold := hold_walls.get_global_transform_interpolated().affine_inverse()
+			_material.set_shader_parameter("world_to_hold", world_to_hold)
+		else:
+			_material.set_shader_parameter("hold_mask_enabled", false)
+			_hold_mask_active = false
 
 func _physics_process(delta: float) -> void:
 	_elapsed += delta
@@ -169,37 +174,7 @@ func _bake_hold_mask() -> void:
 	if size.x == 0 or size.y == 0:
 		return
 
-	# Each YZ texel stores the port and starboard limits of the hold at that height and length.
-	var profile := Image.create_empty(size.x, size.y, false, Image.FORMAT_RGF)
-	profile.fill(Color(bounds.end.x, bounds.position.x, 0.0))
-	var scale := Vector2(size) / extent
-	var faces := hold_walls.mesh.get_faces()
-	for index in range(0, faces.size(), 3):
-		var first := faces[index]
-		var second := faces[index + 1]
-		var third := faces[index + 2]
-		var a := (Vector2(first.y, first.z) - corner) * scale
-		var b := (Vector2(second.y, second.z) - corner) * scale
-		var c := (Vector2(third.y, third.z) - corner) * scale
-		var ab := b - a
-		var ac := c - a
-		var area := ab.cross(ac)
-		if is_zero_approx(area):
-			continue
-
-		var begin := Vector2i(a.min(b).min(c).floor()).max(Vector2i.ZERO)
-		var end := Vector2i(a.max(b).max(c).ceil()).min(size)
-		for row in range(begin.y, end.y):
-			for column in range(begin.x, end.x):
-				var offset := Vector2(column + 0.5, row + 0.5) - a
-				var u := offset.cross(ac) / area
-				var v := ab.cross(offset) / area
-				if u < -0.00001 or v < -0.00001 or u + v > 1.00001:
-					continue
-
-				var x := first.x + u * (second.x - first.x) + v * (third.x - first.x)
-				var limits := profile.get_pixel(column, row)
-				profile.set_pixel(column, row, Color(minf(limits.r, x), maxf(limits.g, x), 0.0))
+	var profile := WaterMeshProfile.bake(hold_walls.mesh, size)
 
 	# Bridge openings such as portholes between wall samples at the same height.
 	for column in size.x:
@@ -220,6 +195,59 @@ func _bake_hold_mask() -> void:
 	_material.set_shader_parameter("hold_mask_bounds", Vector4(corner.x, corner.y, extent.x, extent.y))
 	_material.set_shader_parameter("hold_mask_enabled", true)
 	_hold_mask_active = true
+
+func _update_foam_sources() -> void:
+	var profiles: Array[Image] = []
+	var transforms: Array[Projection] = []
+	var profile_bounds := PackedVector4Array()
+	var spans := PackedVector4Array()
+	var styles := PackedVector2Array()
+	var exceeds_limit := false
+	for node in get_tree().get_nodes_in_group(WaterFoam.GROUP):
+		var source := node as WaterFoam
+		if source == null or not source.enabled or source.width <= 0.0 or source.strength <= 0.0:
+			continue
+
+		var instance := source.get_parent() as MeshInstance3D
+		if instance == null or instance.mesh == null or not instance.is_visible_in_tree():
+			continue
+		if instance.get_world_3d() != get_world_3d():
+			continue
+
+		var bounds := instance.mesh.get_aabb()
+		var world_transform := instance.get_global_transform_interpolated()
+		if bounds.size.y <= 0.0 or bounds.size.z <= 0.0 or is_zero_approx(world_transform.basis.determinant()):
+			continue
+		if profiles.size() == MAX_FOAM_SOURCES:
+			exceeds_limit = true
+			break
+
+		profiles.append(source.get_profile(instance.mesh))
+		transforms.append(Projection(world_transform.affine_inverse()))
+		profile_bounds.append(Vector4(bounds.position.y, bounds.position.z, bounds.size.y, bounds.size.z))
+		spans.append(Vector4(bounds.position.x, bounds.end.x,
+			world_transform.basis.x.length(), world_transform.basis.z.length()))
+		styles.append(Vector2(source.width, source.strength))
+
+	if exceeds_limit and not _warned_about_foam_limit:
+		push_warning("Water uses the first %d active WaterFoam nodes." % MAX_FOAM_SOURCES)
+	_warned_about_foam_limit = exceeds_limit
+
+	if profiles != _foam_profiles:
+		if profiles.is_empty():
+			_material.set_shader_parameter("foam_profiles", null)
+		else:
+			var texture := Texture2DArray.new()
+			texture.create_from_images(profiles)
+			_material.set_shader_parameter("foam_profiles", texture)
+		_material.set_shader_parameter("foam_source_count", profiles.size())
+		_foam_profiles = profiles
+
+	if not profiles.is_empty():
+		_material.set_shader_parameter("world_to_foam", transforms)
+		_material.set_shader_parameter("foam_profile_bounds", profile_bounds)
+		_material.set_shader_parameter("foam_spans", spans)
+		_material.set_shader_parameter("foam_styles", styles)
 
 func _sample_mesh_vertex(local_xz: Vector2) -> Vector2:
 	var world := to_global(Vector3(local_xz.x, 0.0, local_xz.y))

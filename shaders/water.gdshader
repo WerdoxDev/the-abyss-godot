@@ -17,6 +17,14 @@ uniform sampler2D hold_mask : filter_nearest, repeat_disable;
 uniform vec4 hold_mask_bounds;
 uniform mat4 world_to_hold;
 
+uniform sampler2DArray foam_profiles : filter_nearest, repeat_disable;
+uniform int foam_source_count = 0;
+uniform mat4 world_to_foam[16];
+uniform vec4 foam_profile_bounds[16];
+uniform vec4 foam_spans[16];
+uniform vec2 foam_styles[16];
+uniform vec3 foam_color : source_color = vec3(0.76, 0.89, 0.86);
+
 uniform vec3 deep_color : source_color = vec3(0.025, 0.19, 0.26);
 uniform vec3 crest_color : source_color = vec3(0.11, 0.48, 0.50);
 uniform vec3 grazing_color : source_color = vec3(0.48, 0.66, 0.72);
@@ -26,6 +34,7 @@ instance uniform float lod_near_radius = 0.0;
 
 varying vec2 world_xz;
 varying float wave_height;
+varying float surface_world_y;
 varying vec3 wave_scale;
 varying vec3 hold_position;
 varying flat vec2 lod_camera_xz;
@@ -83,6 +92,7 @@ void vertex() {
 
 	wave_height = height * wave_scale.x;
 	VERTEX.y += wave_height;
+	surface_world_y = VERTEX.y;
 	hold_position = (world_to_hold * vec4(VERTEX, 1.0)).xyz;
 }
 
@@ -114,6 +124,51 @@ vec2 ripple_slope(vec2 position, vec2 wave_vector, float steepness, inout float 
 	float resolved = 1.0 - smoothstep(0.5, PI, fwidth(phase));
 	slope_variance += 0.5 * amplitude * amplitude * (1.0 - resolved * resolved);
 	return (wave_vector / wave_number) * (amplitude * resolved * cos(phase));
+}
+
+float foam_at_source(vec3 world_position, int index) {
+	vec3 local = (world_to_foam[index] * vec4(world_position, 1.0)).xyz;
+	vec4 bounds = foam_profile_bounds[index];
+	vec4 span = foam_spans[index];
+	vec2 style = foam_styles[index];
+	float width = style.x;
+	float x_gap = max(span.x - local.x, local.x - span.y) * span.z;
+	float z_gap = max(bounds.y - local.z, local.z - (bounds.y + bounds.w)) * span.w;
+	vec2 uv = (local.yz - bounds.xy) / bounds.zw;
+	if (uv.x <= 0.0 || uv.x >= 1.0 || x_gap >= width || z_gap >= width) {
+		return 0.0;
+	}
+
+	// Each row represents a strip at the current height. Include neighboring strips
+	// so foam follows the ends of the mesh and wraps around corners.
+	ivec2 size = textureSize(foam_profiles, 0).xy;
+	int column = int(uv.x * float(size.x));
+	float row_position = uv.y * float(size.y);
+	float row_width = bounds.w * span.w / float(size.y);
+	int center_row = clamp(int(floor(row_position)), 0, size.y - 1);
+	int first_row = max(0, int(floor(row_position - width / row_width)));
+	int last_row = min(size.y - 1, int(floor(row_position + width / row_width)));
+	vec2 limits = texelFetch(foam_profiles, ivec3(column, center_row, index), 0).rg;
+	if (uv.y >= 0.0 && uv.y <= 1.0 && local.x > limits.x && local.x < limits.y) {
+		return 0.0;
+	}
+
+	float nearest = width;
+	int samples = min(9, last_row - first_row + 1);
+	for (int sample_index = 0; sample_index < samples; sample_index++) {
+		float fraction = float(sample_index) / float(max(1, samples - 1));
+		int row = int(round(mix(float(first_row), float(last_row), fraction)));
+		limits = texelFetch(foam_profiles, ivec3(column, row, index), 0).rg;
+		if (limits.x >= limits.y) {
+			continue;
+		}
+
+		vec2 gap = vec2(max(limits.x - local.x, local.x - limits.y) * span.z,
+			(abs(float(row) + 0.5 - row_position) - 0.5) * row_width);
+		nearest = min(nearest, length(max(gap, vec2(0.0))));
+	}
+	float vertical_fade = smoothstep(0.0, 0.025, min(uv.x, 1.0 - uv.x));
+	return (1.0 - smoothstep(width * 0.12, width, nearest)) * style.y * vertical_fade;
 }
 
 void fragment() {
@@ -164,5 +219,20 @@ void fragment() {
 				discard;
 			}
 		}
+	}
+
+	float foam = 0.0;
+	vec3 surface_position = vec3(world_xz.x, surface_world_y, world_xz.y);
+	for (int index = 0; index < foam_source_count; index++) {
+		foam = max(foam, foam_at_source(surface_position, index));
+	}
+	if (foam > 0.0) {
+		float flow = ripple_offset(world_xz * 2.7 + vec2(0.28, -0.19) * TIME).x;
+		float bubbles = ripple_offset(world_xz * 9.0 - vec2(0.43, 0.31) * TIME).y;
+		float coverage = smoothstep(-0.25, 0.45, flow + 0.45 * bubbles);
+		foam *= mix(0.22, 1.0, coverage);
+		ALBEDO = mix(ALBEDO, foam_color, foam);
+		ROUGHNESS = mix(ROUGHNESS, 0.78, foam);
+		SPECULAR = mix(SPECULAR, 0.18, foam);
 	}
 }

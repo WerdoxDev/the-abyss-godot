@@ -19,6 +19,11 @@ ZERO = (0, 0, 0)
 UNIT = ((1, 0, 0), (0, 1, 0), (0, 0, 1))
 ATLAS_SIZE = 128
 SWATCH_SIZE = 8
+RIPPLING_SAILS = {
+    f"{mast} Sail{length}"
+    for mast in ("Main", "Fore")
+    for length in ("", " 25%", " 50%", " 75%")
+}
 
 
 class VoxReader(BytesIO):
@@ -148,7 +153,7 @@ def transform_fields(translation, rotation, scale):
     return {"matrix": [value for column in (*columns, (*position, 1)) for value in column]}
 
 
-def exposed_quads(voxels):
+def exposed_quads(voxels, merge_faces):
     sheets = defaultdict(set)
     for point, color in voxels.items():
         for axis in range(3):
@@ -165,11 +170,13 @@ def exposed_quads(voxels):
             if (u, v) not in cells:
                 continue
             width, height = 1, 1
-            while (u + width, v) in cells:
-                width += 1
-            while all((u + offset, v + height) in cells for offset in range(width)):
-                height += 1
-            cells.difference_update(product(range(u, u + width), range(v, v + height)))
+            if merge_faces:
+                while (u + width, v) in cells:
+                    width += 1
+                while all((u + offset, v + height) in cells for offset in range(width)):
+                    height += 1
+                cells.difference_update(product(range(u, u + width), range(v, v + height)))
+
             corners = []
             for x, y in ((u, v), (u + width, v), (u + width, v + height), (u, v + height)):
                 point = [0, 0, 0]
@@ -230,12 +237,14 @@ class Gltf:
         return index
 
     def add_mesh(self, name, model_id, model, pivot):
-        key = (model_id, pivot)
+        # Keep a shared vertex grid for sails so displaced faces stay joined.
+        merge_faces = name not in RIPPLING_SAILS
+        key = (model_id, pivot, merge_faces)
         if key in self.mesh_cache:
             return self.mesh_cache[key]
         size, voxels = model
         positions, normals, uvs, indices, vertex_ids = [], [], [], [], {}
-        for corners, normal, color, u_axis, v_axis in exposed_quads(voxels):
+        for corners, normal, color, u_axis, v_axis in exposed_quads(voxels, merge_faces):
             row, col = divmod(color - 1, 16)
             quad = []
             for corner in corners:

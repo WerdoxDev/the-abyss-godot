@@ -106,7 +106,7 @@ _subresources={
 },
 "pirate-ship-kit_Fore Sail": {
 "generate/lightmap_uv": 0,
-"generate/lods": 0,
+"generate/lods": 2,
 "generate/shadow_meshes": 0,
 "lods/normal_merge_angle": 20.0,
 "save_to_file/enabled": true,
@@ -115,7 +115,7 @@ _subresources={
 },
 "pirate-ship-kit_Fore Sail 25_": {
 "generate/lightmap_uv": 0,
-"generate/lods": 0,
+"generate/lods": 2,
 "generate/shadow_meshes": 0,
 "lods/normal_merge_angle": 20.0,
 "save_to_file/enabled": true,
@@ -124,7 +124,7 @@ _subresources={
 },
 "pirate-ship-kit_Fore Sail 50_": {
 "generate/lightmap_uv": 0,
-"generate/lods": 0,
+"generate/lods": 2,
 "generate/shadow_meshes": 0,
 "lods/normal_merge_angle": 20.0,
 "save_to_file/enabled": true,
@@ -133,7 +133,7 @@ _subresources={
 },
 "pirate-ship-kit_Fore Sail 75_": {
 "generate/lightmap_uv": 0,
-"generate/lods": 0,
+"generate/lods": 2,
 "generate/shadow_meshes": 0,
 "lods/normal_merge_angle": 20.0,
 "save_to_file/enabled": true,
@@ -250,7 +250,7 @@ _subresources={
 },
 "pirate-ship-kit_Main Sail": {
 "generate/lightmap_uv": 0,
-"generate/lods": 0,
+"generate/lods": 2,
 "generate/shadow_meshes": 0,
 "lods/normal_merge_angle": 20.0,
 "save_to_file/enabled": true,
@@ -259,7 +259,7 @@ _subresources={
 },
 "pirate-ship-kit_Main Sail 25_": {
 "generate/lightmap_uv": 0,
-"generate/lods": 0,
+"generate/lods": 2,
 "generate/shadow_meshes": 0,
 "lods/normal_merge_angle": 20.0,
 "save_to_file/enabled": true,
@@ -268,7 +268,7 @@ _subresources={
 },
 "pirate-ship-kit_Main Sail 50_": {
 "generate/lightmap_uv": 0,
-"generate/lods": 0,
+"generate/lods": 2,
 "generate/shadow_meshes": 0,
 "lods/normal_merge_angle": 20.0,
 "save_to_file/enabled": true,
@@ -277,7 +277,7 @@ _subresources={
 },
 "pirate-ship-kit_Main Sail 75_": {
 "generate/lightmap_uv": 0,
-"generate/lods": 0,
+"generate/lods": 2,
 "generate/shadow_meshes": 0,
 "lods/normal_merge_angle": 20.0,
 "save_to_file/enabled": true,
