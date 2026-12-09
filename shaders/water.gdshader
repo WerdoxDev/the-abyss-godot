@@ -22,10 +22,13 @@ uniform vec3 crest_color : source_color = vec3(0.11, 0.48, 0.50);
 uniform vec3 grazing_color : source_color = vec3(0.48, 0.66, 0.72);
 uniform float surface_roughness : hint_range(0.1, 0.45, 0.01) = 0.20;
 
+instance uniform float lod_near_radius = 0.0;
+
 varying vec2 world_xz;
 varying float wave_height;
 varying vec3 wave_scale;
 varying vec3 hold_position;
+varying flat vec2 lod_camera_xz;
 
 // Return the scale and its gradient in world XZ.
 vec3 wave_scale_at(vec2 position) {
@@ -54,13 +57,31 @@ vec3 wave_scale_at(vec2 position) {
 	return scale;
 }
 
+// The three weights fade swell, wind waves and ripples as the grid gets coarser.
+vec3 wave_detail_at(vec2 position, vec2 camera_xz) {
+	if (lod_near_radius <= 0.0) {
+		return vec3(1.0);
+	}
+	vec2 offset = abs(position - camera_xz);
+	float distance_in_patches = max(offset.x, offset.y) / lod_near_radius;
+	return 1.0 - smoothstep(vec3(2.0, 1.5, 1.0), vec3(6.0, 3.0, 2.0), vec3(distance_in_patches));
+}
+
 void vertex() {
 	world_xz = VERTEX.xz;
-	float swell = textureLod(swell_map, world_xz * swell_uv.x + swell_uv.y, 0.0).r;
-	float wind_wave = textureLod(wind_wave_map, world_xz * wind_wave_uv.x + wind_wave_uv.y, 0.0).r;
+	lod_camera_xz = MAIN_CAM_INV_VIEW_MATRIX[3].xz;
+	vec3 detail = wave_detail_at(world_xz, lod_camera_xz);
+	float height = 0.0;
+	wave_scale = vec3(0.0);
+	if (detail.x > 0.0) {
+		height += detail.x * textureLod(swell_map, world_xz * swell_uv.x + swell_uv.y, 0.0).r;
+		wave_scale = wave_scale_at(world_xz);
+	}
+	if (detail.y > 0.0) {
+		height += detail.y * textureLod(wind_wave_map, world_xz * wind_wave_uv.x + wind_wave_uv.y, 0.0).r;
+	}
 
-	wave_scale = wave_scale_at(world_xz);
-	wave_height = (swell + wind_wave) * wave_scale.x;
+	wave_height = height * wave_scale.x;
 	VERTEX.y += wave_height;
 	hold_position = (world_to_hold * vec4(VERTEX, 1.0)).xyz;
 }
@@ -96,8 +117,14 @@ vec2 ripple_slope(vec2 position, vec2 wave_vector, float steepness, inout float 
 }
 
 void fragment() {
-	vec3 waves = texture(swell_map, world_xz * swell_uv.x + swell_uv.y).rgb;
-	waves += texture(wind_wave_map, world_xz * wind_wave_uv.x + wind_wave_uv.y).rgb;
+	vec3 detail = wave_detail_at(world_xz, lod_camera_xz);
+	vec3 waves = vec3(0.0);
+	if (detail.x > 0.0) {
+		waves += detail.x * textureLod(swell_map, world_xz * swell_uv.x + swell_uv.y, 0.0).rgb;
+	}
+	if (detail.y > 0.0) {
+		waves += detail.y * textureLod(wind_wave_map, world_xz * wind_wave_uv.x + wind_wave_uv.y, 0.0).rgb;
+	}
 	vec2 slope = wave_scale.x * waves.gb + waves.r * wave_scale.yz;
 
 	vec3 wave_normal = normalize(mat3(VIEW_MATRIX) * vec3(-slope.x, 1.0, -slope.y));
@@ -112,19 +139,22 @@ void fragment() {
 	vec2 slope_dy = dFdy(slope);
 	float slope_variance = (dot(slope_dx, slope_dx) + dot(slope_dy, slope_dy)) / 12.0;
 
-	// Vary the spacing of crossing ripples so their peaks don't form a grid.
-	vec2 ripple_position = world_xz + vec2(-slope.y, slope.x) * 2.0;
-	ripple_position += 0.32 * ripple_offset(world_xz * 1.8 - vec2(0.33, 0.16) * TIME);
-	slope += ripple_slope(ripple_position, vec2(13.0, 4.0), 0.017, slope_variance);
-	slope += ripple_slope(ripple_position, vec2(18.0, -16.0), 0.015, slope_variance);
-	slope += ripple_slope(ripple_position, vec2(25.0, 17.0), 0.011, slope_variance);
-	slope += ripple_slope(ripple_position, vec2(3.0, -21.0), 0.012, slope_variance);
-	NORMAL = normalize(mat3(VIEW_MATRIX) * vec3(-slope.x, 1.0, -slope.y));
+	NORMAL = wave_normal;
+	if (detail.z > 0.0) {
+		// Vary the spacing of crossing ripples so their peaks don't form a grid.
+		vec2 ripple_position = world_xz + vec2(-slope.y, slope.x) * 2.0;
+		ripple_position += 0.32 * ripple_offset(world_xz * 1.8 - vec2(0.33, 0.16) * TIME);
+		slope += ripple_slope(ripple_position, vec2(13.0, 4.0), 0.017 * detail.z, slope_variance);
+		slope += ripple_slope(ripple_position, vec2(18.0, -16.0), 0.015 * detail.z, slope_variance);
+		slope += ripple_slope(ripple_position, vec2(25.0, 17.0), 0.011 * detail.z, slope_variance);
+		slope += ripple_slope(ripple_position, vec2(3.0, -21.0), 0.012 * detail.z, slope_variance);
+		NORMAL = normalize(mat3(VIEW_MATRIX) * vec3(-slope.x, 1.0, -slope.y));
+	}
 
 	float roughness_squared = surface_roughness * surface_roughness;
 	ROUGHNESS = min(pow(roughness_squared * roughness_squared + slope_variance, 0.25), 0.55);
 	// Water reflects about two percent at normal incidence.
-	SPECULAR = 0.36;
+	SPECULAR = mix(0.08, 0.36, detail.x);
 
 	if (hold_mask_enabled) {
 		vec2 hold_uv = (hold_position.yz - hold_mask_bounds.xy) / hold_mask_bounds.zw;

@@ -6,6 +6,7 @@
 [ext_resource type="Shader" uid="uid://chqsex7it3ajv" path="res://shaders/water.gdshader" id="4_water_shader"]
 [ext_resource type="Script" uid="uid://o55socuqs5jn" path="res://scripts/fps_counter.gd" id="5_fps_counter"]
 [ext_resource type="Script" uid="uid://crvd2ay8lfxnl" path="res://scripts/wave_zone.gd" id="6_wave_zone"]
+[ext_resource type="Shader" uid="uid://yf4d583c1req" path="res://shaders/crt_shader.gdshader" id="7_o6xl0"]
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_ground"]
 size = Vector3(160.4752, 1, 95.2328)
@@ -81,11 +82,19 @@ material = SubResource("StandardMaterial3D_mote")
 size = Vector2(0.15, 0.15)
 
 [sub_resource type="Environment" id="Environment_1bvp3"]
+background_mode = 1
+background_color = Color(0.39, 0.54, 0.6, 1)
 ssr_enabled = true
 ssao_enabled = true
 ssil_intensity = 11.75
 sdfgi_enabled = true
 glow_enabled = true
+fog_enabled = true
+fog_mode = 1
+fog_light_color = Color(0.39, 0.54, 0.6, 1)
+fog_density = 1.0
+fog_depth_begin = 750.0
+fog_depth_end = 1800.0
 volumetric_fog_enabled = true
 volumetric_fog_density = 0.02
 volumetric_fog_albedo = Color(0.7065144, 0.88323855, 0.920418, 1)
@@ -98,6 +107,21 @@ volumetric_fog_temporal_reprojection_amount = 0.965
 [sub_resource type="CameraAttributesPractical" id="CameraAttributesPractical_2f2fy"]
 auto_exposure_enabled = true
 auto_exposure_min_sensitivity = 600.0
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_tefeu"]
+shader = ExtResource("7_o6xl0")
+shader_parameter/curvature = 0.050000002375
+shader_parameter/scanline_strength = 0.10000000475
+shader_parameter/scanline_count = 1200.0
+shader_parameter/scanline_speed = 0.0
+shader_parameter/mask_strength = 0.0
+shader_parameter/mask_size = 1.0
+shader_parameter/chroma_offset = 0.0
+shader_parameter/vignette_strength = 0.6
+shader_parameter/brightness = 1.15
+shader_parameter/flicker = 0.0
+shader_parameter/noise_amount = 0.03
+shader_parameter/border_color = Color(0, 0, 0, 1)
 
 [node name="Node3D" type="Node3D" unique_id=36540462]
 
@@ -121,6 +145,8 @@ mesh = SubResource("PlaneMesh_water")
 script = ExtResource("3_water")
 wave_height_scale = 2.0
 hold_walls = NodePath("../pirate-ship-kit/HoldWalls")
+lod_enabled = true
+lod_cells_per_side = 200
 
 [node name="CalmWater" type="Node3D" parent="Water" unique_id=958411752]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -74.86815, 0, -67.09391)
@@ -167,3 +193,12 @@ offset_right = 43.0
 offset_bottom = 28.0
 text = "0 FPS"
 script = ExtResource("5_fps_counter")
+
+[node name="ColorRect" type="ColorRect" parent="HUD" unique_id=1416258533]
+material = SubResource("ShaderMaterial_tefeu")
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2

@@ -2,6 +2,7 @@ class_name WaveWater
 extends MeshInstance3D
 
 const FFTWaveBand = preload("res://scripts/fft_wave_band.gd")
+const WaterLodMesh = preload("res://scripts/water_lod_mesh.gd")
 const MAX_WAVE_ZONES := 16 # Match the uniform arrays in water.gdshader.
 # The ship's stepped walls are built on a quarter-meter grid.
 const HOLD_MASK_TEXELS_PER_METER := 4.0
@@ -9,6 +10,16 @@ const HOLD_MASK_TEXELS_PER_METER := 4.0
 @export_range(0.0, 2.0, 0.01, "or_greater") var wave_height_scale := 1.0
 ## Mesh whose port and starboard walls define the gap in the rendered water.
 @export var hold_walls: MeshInstance3D
+
+@export_group("Ocean LOD", "lod_")
+## Use a camera-following patch and rings. Swimming can extend beyond the rendered patch.
+@export var lod_enabled := false
+## Spacing of the finest grid, also used to sample buoyancy and swimming.
+@export_range(0.1, 4.0, 0.05, "or_greater", "suffix:m") var lod_near_cell_size := 0.75
+## Near patch width in cells. Rounded to a multiple of four so the edges can stitch.
+@export_range(16, 256, 4) var lod_cells_per_side := 128
+## Every ring doubles the total width and the cell size.
+@export_range(1, 8, 1) var lod_ring_count := 6
 
 var _elapsed := 0.0
 var _surface_scale := 0.0
@@ -25,6 +36,9 @@ var _wind_waves: FFTWaveBand
 
 var _mesh_corner := Vector2.ZERO
 var _mesh_spacing := Vector2.ZERO
+var _lod_mesh: MeshInstance3D
+var _lod_snap_step := 0.0
+var _hold_mask_active := false
 
 @onready var _material := material_override as ShaderMaterial
 
@@ -38,22 +52,31 @@ func _ready() -> void:
 		_material.set_shader_parameter("wind_wave_map", _wind_waves.texture)
 		_material.set_shader_parameter("wind_wave_uv", _wind_waves.uv_scale)
 
-	var plane := mesh as PlaneMesh
-	if plane != null:
-		var bounds := get_aabb()
-		_mesh_corner = Vector2(bounds.position.x, bounds.position.z)
-		_mesh_spacing = plane.size / Vector2(plane.subdivide_width + 1, plane.subdivide_depth + 1)
+	if lod_enabled:
+		_setup_lod_mesh()
+	else:
+		var plane := mesh as PlaneMesh
+		if plane != null:
+			var bounds := get_aabb()
+			_mesh_corner = Vector2(bounds.position.x, bounds.position.z)
+			_mesh_spacing = plane.size / Vector2(plane.subdivide_width + 1, plane.subdivide_depth + 1)
 
 	_update_waves()
 
-	set_process(false)
 	if _material != null and is_instance_valid(hold_walls) and hold_walls.mesh != null:
 		_bake_hold_mask()
+	set_process(_lod_mesh != null or _hold_mask_active)
 
 func _process(_delta: float) -> void:
+	if _lod_mesh != null:
+		_update_lod_center()
+
+	if not _hold_mask_active:
+		return
 	if not is_instance_valid(hold_walls):
 		_material.set_shader_parameter("hold_mask_enabled", false)
-		set_process(false)
+		_hold_mask_active = false
+		set_process(_lod_mesh != null)
 		return
 
 	var world_to_hold := hold_walls.get_global_transform_interpolated().affine_inverse()
@@ -64,6 +87,9 @@ func _physics_process(delta: float) -> void:
 	_update_waves(delta)
 
 func covers_position(world_position: Vector3) -> bool:
+	if _lod_mesh != null:
+		return true
+
 	var local_position := to_local(world_position)
 	var bounds := get_aabb()
 	var surface_bounds := Rect2(
@@ -80,8 +106,8 @@ func sample_surface(world_xz: Vector2) -> Vector2:
 	if _mesh_spacing.x == 0.0 or _mesh_spacing.y == 0.0:
 		return surface + _sample_scaled_bands(world_xz)
 
-	# The GPU displaces the mesh vertices and interpolates over each triangle.
-	# Sample its three corners so buoyancy and swimming see that same surface.
+	# Sample three corners to match the rendered triangles on the finest grid.
+	# In LOD mode the grid origin stays fixed when the render patch moves.
 	var local := to_local(Vector3(world_xz.x, global_position.y, world_xz.y))
 	var grid_position := (Vector2(local.x, local.z) - _mesh_corner) / _mesh_spacing
 	var cell := grid_position.floor()
@@ -98,6 +124,42 @@ func sample_surface(world_xz: Vector2) -> Vector2:
 		surface += last + (sample_x - last) * (1.0 - fraction.y) + (sample_z - last) * (1.0 - fraction.x)
 
 	return surface
+
+func _setup_lod_mesh() -> void:
+	var cell_size := maxf(lod_near_cell_size, 0.1)
+	var cells := clampi(roundi(lod_cells_per_side / 4.0) * 4, 16, 256)
+	var ring_count := clampi(lod_ring_count, 1, 8)
+	_mesh_spacing = Vector2.ONE * cell_size
+	# Snapping to the first coarse grids keeps their vertex positions aligned in world space.
+	_lod_snap_step = cell_size * (1 << mini(ring_count, 3))
+
+	_lod_mesh = MeshInstance3D.new()
+	_lod_mesh.name = "OceanLOD"
+	_lod_mesh.mesh = WaterLodMesh.build(cell_size, cells, ring_count)
+	_lod_mesh.material_override = material_override
+	_lod_mesh.layers = layers
+	_lod_mesh.extra_cull_margin = extra_cull_margin
+	_lod_mesh.cast_shadow = cast_shadow
+	# A camera-following mesh should receive indirect light without baking as static geometry.
+	_lod_mesh.gi_mode = GeometryInstance3D.GI_MODE_DISABLED if gi_mode == GeometryInstance3D.GI_MODE_STATIC else gi_mode
+	_lod_mesh.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	add_child(_lod_mesh, false, Node.INTERNAL_MODE_BACK)
+	mesh = null
+
+	var near_radius := cell_size * cells * 0.5
+	var world_scale := maxf(global_basis.x.length(), global_basis.z.length())
+	_lod_mesh.set_instance_shader_parameter("lod_near_radius", near_radius * world_scale)
+	_update_lod_center()
+
+func _update_lod_center() -> void:
+	var camera := get_viewport().get_camera_3d()
+	if camera == null:
+		return
+
+	var local := to_local(camera.get_camera_transform().origin)
+	var center := Vector3(snappedf(local.x, _lod_snap_step), 0.0, snappedf(local.z, _lod_snap_step))
+	if _lod_mesh.position != center:
+		_lod_mesh.position = center
 
 func _bake_hold_mask() -> void:
 	var bounds := hold_walls.mesh.get_aabb()
@@ -157,7 +219,7 @@ func _bake_hold_mask() -> void:
 	_material.set_shader_parameter("hold_mask", ImageTexture.create_from_image(profile))
 	_material.set_shader_parameter("hold_mask_bounds", Vector4(corner.x, corner.y, extent.x, extent.y))
 	_material.set_shader_parameter("hold_mask_enabled", true)
-	set_process(true)
+	_hold_mask_active = true
 
 func _sample_mesh_vertex(local_xz: Vector2) -> Vector2:
 	var world := to_global(Vector3(local_xz.x, 0.0, local_xz.y))
