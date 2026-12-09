@@ -29,6 +29,53 @@ size = Vector2(360, 360)
 subdivide_width = 479
 subdivide_depth = 479
 
+[sub_resource type="Gradient" id="Gradient_mote_lifetime"]
+offsets = PackedFloat32Array(0, 0.2, 0.7, 1)
+colors = PackedColorArray(1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0)
+
+[sub_resource type="GradientTexture1D" id="GradientTexture1D_mote_lifetime"]
+gradient = SubResource("Gradient_mote_lifetime")
+
+[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_motes"]
+emission_shape = 3
+emission_box_extents = Vector3(9, 3.5, 18)
+direction = Vector3(1, 0.12, -0.3)
+spread = 25.0
+initial_velocity_min = 0.25
+initial_velocity_max = 0.65
+gravity = Vector3(0, 0, 0)
+scale_min = 0.45
+scale_max = 1.25
+color_ramp = SubResource("GradientTexture1D_mote_lifetime")
+
+[sub_resource type="Gradient" id="Gradient_mote_texture"]
+offsets = PackedFloat32Array(0, 0.3, 1)
+colors = PackedColorArray(1, 1, 1, 1, 1, 1, 1, 0.4, 1, 1, 1, 0)
+
+[sub_resource type="GradientTexture2D" id="GradientTexture2D_mote"]
+gradient = SubResource("Gradient_mote_texture")
+width = 32
+height = 32
+fill = 1
+fill_from = Vector2(0.5, 0.5)
+fill_to = Vector2(1, 0.5)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_mote"]
+transparency = 1
+shading_mode = 0
+vertex_color_use_as_albedo = true
+albedo_color = Color(0.57, 0.74, 0.78, 0.55)
+albedo_texture = SubResource("GradientTexture2D_mote")
+billboard_mode = 3
+billboard_keep_scale = true
+particles_anim_h_frames = 1
+particles_anim_v_frames = 1
+particles_anim_loop = false
+
+[sub_resource type="QuadMesh" id="QuadMesh_mote"]
+material = SubResource("StandardMaterial3D_mote")
+size = Vector2(0.15, 0.15)
+
 [sub_resource type="Environment" id="Environment_1bvp3"]
 ssr_enabled = true
 ssao_enabled = true
@@ -77,6 +124,16 @@ mass = 10000.0
 linear_damp = 0.35
 angular_damp = 0.6
 water = NodePath("../Water")
+
+[node name="AmbientMotes" type="GPUParticles3D" parent="pirate-ship-kit" unique_id=2090682582]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 11.5, 0)
+cast_shadow = 0
+amount = 180
+lifetime = 9.0
+preprocess = 9.0
+visibility_aabb = AABB(-10, -7, -25, 27, 15, 48)
+process_material = SubResource("ParticleProcessMaterial_motes")
+draw_pass_1 = SubResource("QuadMesh_mote")
 
 [node name="Player" parent="." unique_id=564552969 node_paths=PackedStringArray("water") instance=ExtResource("2_player")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.9, -1)

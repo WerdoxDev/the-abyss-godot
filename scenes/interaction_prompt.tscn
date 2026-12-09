@@ -60,7 +60,7 @@ theme_override_styles/panel = SubResource("StyleBoxFlat_prompt")
 [node name="Rows" type="GridContainer" parent="Prompt/Panels/PromptPanel" unique_id=21994084]
 layout_mode = 2
 mouse_filter = 2
-theme_override_constants/h_separation = 7
+theme_override_constants/h_separation = 6
 theme_override_constants/v_separation = 1
 columns = 2
 

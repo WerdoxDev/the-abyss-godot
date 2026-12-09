@@ -1,5 +1,7 @@
 extends RigidBody3D
 
+const SailRigging = preload("res://scripts/ship_sail_rigging.gd")
+
 const RUDDER_ANGLE := deg_to_rad(30.0)
 ## Follow the rake of the rudder stock at the stern.
 const RUDDER_HINGE_TILT := deg_to_rad(26.0)
@@ -47,16 +49,22 @@ var _sail_length_step := 0
 @onready var _fore_yard: MeshInstance3D = $"Fore Yard"
 @onready var _main_sail: MeshInstance3D = $"Main Yard/Main Sail"
 @onready var _fore_sail: MeshInstance3D = $"Fore Yard/Fore Sail"
+@onready var _sail_rigging: SailRigging = $SailRigging
 
 @onready var _float_points_root: Node3D = $FloatPoints
 @onready var _float_points := _float_points_root.find_children("*", "Marker3D", false)
 
 func adjust_sail_angle(angle_delta: float) -> void:
-	sail_angle_degrees = clampf(
+	var next_angle := clampf(
 		sail_angle_degrees + angle_delta, -MAX_SAIL_ANGLE_DEGREES, MAX_SAIL_ANGLE_DEGREES
 	)
+	if next_angle == sail_angle_degrees:
+		return
+
+	sail_angle_degrees = next_angle
 	_main_yard.rotation_degrees.y = sail_angle_degrees
 	_fore_yard.rotation_degrees.y = sail_angle_degrees
+	_sail_rigging.update_lines(_sail_length_step)
 
 func step_sail_length(step_delta: int) -> void:
 	var next_step := clampi(_sail_length_step + step_delta, 0, MAX_SAIL_LENGTH_STEP)
@@ -66,6 +74,7 @@ func step_sail_length(step_delta: int) -> void:
 	_sail_length_step = next_step
 	_main_sail.mesh = main_sail_meshes[_sail_length_step]
 	_fore_sail.mesh = fore_sail_meshes[_sail_length_step]
+	_sail_rigging.update_lines(_sail_length_step)
 
 func _physics_process(delta: float) -> void:
 	_steering = clampf(_steering + steering_input * STEERING_SPEED * delta, -1.0, 1.0)
