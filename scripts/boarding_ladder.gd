@@ -10,6 +10,12 @@ const DECK_ENTRY_HEIGHT_TOLERANCE := 0.25
 @onready var landing: Marker3D = $DeckLanding
 @onready var interaction_point: Marker3D = $InteractionPoint
 
+func get_active_prompt_rows() -> Array[PromptRow]:
+	return [
+		PromptRow.new("Climb / descend", [&"move_forward", &"move_back"]),
+		PromptRow.new("Jump off", [&"jump"]),
+	]
+
 func get_prompt_position(interactor: CharacterBody3D) -> Vector3:
 	var local_position := get_mount_transform().affine_inverse() * interactor.global_position
 	if is_deck_side(local_position):

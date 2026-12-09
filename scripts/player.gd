@@ -7,9 +7,10 @@ const PlayerHelmController = preload("res://scripts/player_helm_controller.gd")
 const PlayerLadderController = preload("res://scripts/player_ladder_controller.gd")
 const ShipDeck = preload("res://scripts/ship_deck.gd")
 const ShipHelm = preload("res://scripts/ship_helm.gd")
+const ShipSailControl = preload("res://scripts/ship_sail_control.gd")
 
 const MAX_LOOK_ANGLE := deg_to_rad(89.0)
-const CROUCH_TRANSITION_TIME := 0.22
+const CROUCH_TRANSITION_TIME := 0.1
 
 const MOUNT_TIME := 0.3
 const LADDER_PUSH_SPEED := 3.2
@@ -63,6 +64,7 @@ var motion_test := PhysicsTestMotionParameters3D.new()
 var motion_result := PhysicsTestMotionResult3D.new()
 
 var _movement_mode := MovementMode.LOCOMOTION
+var _sail_control: ShipSailControl
 var _ladder_release_remaining := 0.0
 var _dismount_start_roll := 0.0
 var _dismount_progress := 1.0
@@ -132,6 +134,10 @@ func _physics_process(delta: float) -> void:
 		_end_ladder()
 
 	var platform_velocity := _follow_platform(delta)
+	if is_instance_valid(_sail_control):
+		_update_sail_control(delta)
+		_move(delta, platform_velocity, false)
+		return
 
 	_ladder_release_remaining = maxf(_ladder_release_remaining - delta, 0.0)
 	if _ladder_release_remaining == 0.0:
@@ -139,9 +145,9 @@ func _physics_process(delta: float) -> void:
 		if _movement_mode != MovementMode.LOCOMOTION:
 			return
 
-	_move(delta, platform_velocity)
+	_move(delta, platform_velocity, not is_instance_valid(_sail_control))
 
-func _move(delta: float, platform_velocity: Vector3) -> void:
+func _move(delta: float, platform_velocity: Vector3, allow_movement_input: bool) -> void:
 	var was_grounded := is_on_floor() or supported_by_step
 	var water_surface := _water_surface()
 	var float_height := water_surface.x + FLOAT_EYE_CLEARANCE - standing_camera_y
@@ -150,14 +156,14 @@ func _move(delta: float, platform_velocity: Vector3) -> void:
 	_update_crouch(delta, swimming)
 
 	var move_input := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
-	if _ladder_release_remaining > 0.0:
+	if not allow_movement_input or _ladder_release_remaining > 0.0:
 		move_input = Vector2.ZERO
 	var direction := global_basis * Vector3(move_input.x, 0.0, move_input.y)
 	if is_instance_valid(platform):
 		var platform_basis := platform_transform.basis
 		direction = platform_basis * direction.rotated(Vector3.UP, -platform_basis.get_euler().y)
 
-	var jumping := was_grounded and not swimming and Input.is_action_just_pressed("jump")
+	var jumping := allow_movement_input and was_grounded and not swimming and Input.is_action_just_pressed("jump")
 	var start_position := global_position
 
 	if swimming:
@@ -217,13 +223,31 @@ func _on_target_interacted(target: InteractionTarget) -> void:
 	var ladder := target as BoardingLadder
 	if ladder != null:
 		_enter_ladder(ladder)
-		_interaction_controller.clear_prompt()
+		_interaction_controller.show_controls(ladder)
 		return
 
 	var helm := target as ShipHelm
 	if helm != null:
 		_enter_helm(helm)
+		_interaction_controller.show_controls(helm)
+		return
+
+	var sail_control := target as ShipSailControl
+	if sail_control != null and platform == sail_control.deck and (is_on_floor() or supported_by_step):
+		_sail_control = sail_control
+		_interaction_controller.show_controls(sail_control)
+
+func _update_sail_control(delta: float) -> void:
+	if (
+		platform != _sail_control.deck
+		or _sail_control.get_distance_squared(self) > _sail_control.interact_reach ** 2
+		or Input.is_action_just_pressed(InteractionTarget.INTERACT_ACTION)
+	):
+		_sail_control = null
 		_interaction_controller.clear_prompt()
+		return
+
+	_sail_control.update_control(delta)
 
 func _enter_ladder(ladder: BoardingLadder) -> void:
 	_ladder_controller.begin(ladder, self, MOUNT_TIME)
@@ -266,6 +290,7 @@ func _update_ladder(delta: float) -> void:
 
 func _end_ladder(deck: ShipDeck = null) -> void:
 	_ladder_controller.end()
+	_interaction_controller.clear_prompt()
 	_resume_locomotion(deck)
 
 func _release_ladder(outward: Vector3, ladder_velocity: Vector3) -> void:
@@ -303,7 +328,7 @@ func _update_helm(delta: float) -> void:
 	up_direction = mount_transform.basis.y
 	_align_collider()
 
-	if Input.is_action_just_pressed(InteractionController.INTERACT_ACTION):
+	if Input.is_action_just_pressed(InteractionTarget.INTERACT_ACTION):
 		_leave_helm(helm.deck)
 		return
 
@@ -311,6 +336,7 @@ func _update_helm(delta: float) -> void:
 
 func _leave_helm(deck: ShipDeck) -> void:
 	_helm_controller.end()
+	_interaction_controller.clear_prompt()
 	_resume_locomotion(deck)
 	if platform != null:
 		_refresh_floor_contact()

@@ -3,15 +3,18 @@ extends Node
 const InteractionTarget = preload("res://scripts/interaction_target.gd")
 const InteractionPrompt = preload("res://scripts/interaction_prompt.gd")
 
-const INTERACT_ACTION := &"interact"
-
 ## Lets the player handle the selected target before the target's own action.
 signal target_interacted(target: InteractionTarget)
+
+var _sight_ray := PhysicsRayQueryParameters3D.new()
 
 @onready var _prompt: InteractionPrompt = $InteractionHUD/Prompt
 
 func clear_prompt() -> void:
-	_prompt.set_target(null)
+	_prompt.set_targets(null, {}, null)
+
+func show_controls(target: InteractionTarget) -> void:
+	_prompt.show_controls(target)
 
 func update(interactor: CharacterBody3D) -> void:
 	var camera := get_viewport().get_camera_3d()
@@ -19,12 +22,20 @@ func update(interactor: CharacterBody3D) -> void:
 		clear_prompt()
 		return
 
+	var space_state := interactor.get_world_3d().direct_space_state
+	_sight_ray.from = camera.get_camera_transform().origin
+	# Use player collision geometry, which excludes the ship's solid buoyancy hull.
+	_sight_ray.collision_mask = interactor.collision_mask
+	_sight_ray.exclude = [interactor.get_rid()]
+	_sight_ray.hit_from_inside = true
+
+	var marker_alphas: Dictionary[int, float] = {}
 	var nearest: InteractionTarget
 	var nearest_distance_squared := INF
-	var nearest_in_reach := false
 
 	for target: InteractionTarget in get_tree().get_nodes_in_group(InteractionTarget.GROUP):
-		if not camera.is_position_in_frustum(target.get_prompt_position(interactor)):
+		var prompt_position := target.get_prompt_position(interactor)
+		if not camera.is_position_in_frustum(prompt_position):
 			continue
 
 		var distance_squared := target.get_distance_squared(interactor)
@@ -32,22 +43,25 @@ func update(interactor: CharacterBody3D) -> void:
 		if distance_squared > marker_reach * marker_reach:
 			continue
 
-		# Prefer targets that can be used now, then pick the closest within that range.
+		_sight_ray.to = prompt_position
+		if not space_state.intersect_ray(_sight_ray).is_empty():
+			continue
+
 		var in_reach := distance_squared <= target.interact_reach * target.interact_reach
-		if nearest_in_reach and not in_reach:
-			continue
-		if nearest_in_reach == in_reach and distance_squared > nearest_distance_squared:
-			continue
+		if in_reach:
+			marker_alphas[target.get_instance_id()] = 1.0
+			if distance_squared <= nearest_distance_squared:
+				nearest = target
+				nearest_distance_squared = distance_squared
+		else:
+			var distance := sqrt(distance_squared)
+			marker_alphas[target.get_instance_id()] = clampf(
+				inverse_lerp(marker_reach, target.interact_reach, distance), 0.0, 1.0
+			)
 
-		nearest = target
-		nearest_distance_squared = distance_squared
-		nearest_in_reach = in_reach
+	_prompt.set_targets(interactor, marker_alphas, nearest)
 
-	_prompt.set_target(nearest, sqrt(nearest_distance_squared), interactor)
-
-	if nearest_in_reach and Input.is_action_just_pressed(INTERACT_ACTION):
+	if nearest != null and Input.is_action_just_pressed(InteractionTarget.INTERACT_ACTION):
 		target_interacted.emit(nearest)
 		if is_instance_valid(nearest):
 			nearest.interacted.emit(interactor)
-		if not is_instance_valid(nearest):
-			clear_prompt()

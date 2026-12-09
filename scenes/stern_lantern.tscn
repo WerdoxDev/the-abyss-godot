@@ -3,9 +3,11 @@
 [ext_resource type="ArrayMesh" path="res://assets/ship/meshes/stern_lantern.res" id="1_mesh"]
 [ext_resource type="Material" uid="uid://cgasd4bdsrhin" path="res://assets/ship/lantern_glass.tres" id="2_glass"]
 [ext_resource type="Script" uid="uid://d487kcvo8kfy" path="res://scripts/lantern.gd" id="3_lantern"]
+[ext_resource type="Script" uid="uid://drqi8prqvqb2s" path="res://scripts/interaction_target.gd" id="4_target"]
 
 [node name="Stern Lantern" type="MeshInstance3D" unique_id=249326444]
 layers = 2
+instance_shader_parameters/flame_intensity = 2.0
 mesh = ExtResource("1_mesh")
 surface_material_override/0 = ExtResource("2_glass")
 script = ExtResource("3_lantern")
@@ -14,8 +16,20 @@ script = ExtResource("3_lantern")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.125, 0.625, -0.125)
 light_color = Color(1, 0.72, 0.47, 1)
 light_energy = 8.0
+light_volumetric_fog_energy = 0.0
 light_size = 0.16
 light_specular = 0.35
-shadow_caster_mask = 4294967293
+light_cull_mask = 4294967263
+shadow_enabled = true
+shadow_caster_mask = 4294967261
 omni_range = 10.0
 omni_attenuation = 2.0
+
+[node name="InteractionTarget" type="Marker3D" parent="." unique_id=1437846045]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.125, 0.625, -0.125)
+script = ExtResource("4_target")
+action_text = "to extinguish"
+interact_reach = 3.0
+marker_reach = 5.0
+
+[connection signal="interacted" from="InteractionTarget" to="." method="_on_interacted"]

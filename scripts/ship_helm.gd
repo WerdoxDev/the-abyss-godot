@@ -7,6 +7,14 @@ const ShipDeck = preload("res://scripts/ship_deck.gd")
 @onready var ship: Ship = deck.get_parent()
 @onready var _interaction_point: Marker3D = $InteractionPoint
 
+func get_active_prompt_rows() -> Array[PromptRow]:
+	var read_rudder_angle := func() -> String:
+		return "%d°" % roundi(ship.rudder_angle_degrees)
+	return [
+		PromptRow.new("Rudder angle", [&"move_left", &"move_right"], read_rudder_angle),
+		PromptRow.new("Leave helm", [INTERACT_ACTION]),
+	]
+
 func get_prompt_position(_interactor: CharacterBody3D) -> Vector3:
 	return _interaction_point.global_position
 

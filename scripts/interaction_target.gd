@@ -3,7 +3,10 @@ extends Node3D
 
 signal interacted(interactor: CharacterBody3D)
 
+const PromptRow = preload("res://scripts/interaction_prompt_row.gd")
+
 const GROUP := &"interaction_targets"
+const INTERACT_ACTION := &"interact"
 
 @export var action_text := "to interact"
 
@@ -15,6 +18,10 @@ func _ready() -> void:
 
 func get_prompt_position(_interactor: CharacterBody3D) -> Vector3:
 	return global_position
+
+## Provide rows to show while the player is operating this target.
+func get_active_prompt_rows() -> Array[PromptRow]:
+	return []
 
 ## Override for custom reach or clearance checks. Return INF for an unavailable target.
 func get_distance_squared(interactor: CharacterBody3D) -> float:

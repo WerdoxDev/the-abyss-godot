@@ -1,12 +1,16 @@
 extends RigidBody3D
 
-const WHEEL_ANGLE := deg_to_rad(75.0)
+const WHEEL_ANGLE := deg_to_rad(180.0)
 const RUDDER_ANGLE := deg_to_rad(30.0)
 ## Follow the rake of the rudder stock at the stern.
 const RUDDER_HINGE_TILT := deg_to_rad(26.0)
 const RUDDER_HINGE_AXIS := Vector3(0.0, cos(RUDDER_HINGE_TILT), sin(RUDDER_HINGE_TILT))
 
-const STEERING_RESPONSE := 3.5
+const STEERING_SPEED := 0.5
+
+const MAX_SAIL_ANGLE_DEGREES := 45.0
+const MAX_SAIL_LENGTH_STEP := 4
+const SAIL_SPEED_RESPONSE := 0.65
 
 @export var water: WaveWater
 ## Depth of the float points below still water when supporting the ship's weight.
@@ -15,18 +19,52 @@ const STEERING_RESPONSE := 3.5
 
 @export var turn_speed_degrees := 35.0
 
+@export_range(0.0, 30.0, 0.1, "or_greater") var max_sail_speed := 8.0
+## Ordered from furled to fully deployed in 25% steps.
+@export var main_sail_meshes: Array[Mesh]
+@export var fore_sail_meshes: Array[Mesh]
+
 var steering_input := 0.0
+var rudder_angle_degrees: float:
+	get:
+		return rad_to_deg(_steering * RUDDER_ANGLE)
+
+var sail_angle_degrees := 0.0
+var sail_length_percent: int:
+	get:
+		return _sail_length_step * 25
 
 var _steering := 0.0
+var _sail_length_step := 0
 
 @onready var _wheel: MeshInstance3D = $Wheel
 @onready var _rudder_pivot: Node3D = $RudderPivot
+@onready var _main_yard: MeshInstance3D = $"Main Yard"
+@onready var _fore_yard: MeshInstance3D = $"Fore Yard"
+@onready var _main_sail: MeshInstance3D = $"Main Yard/Main Sail"
+@onready var _fore_sail: MeshInstance3D = $"Fore Yard/Fore Sail"
 
 @onready var _float_points_root: Node3D = $FloatPoints
 @onready var _float_points := _float_points_root.find_children("*", "Marker3D", false)
 
+func adjust_sail_angle(angle_delta: float) -> void:
+	sail_angle_degrees = clampf(
+		sail_angle_degrees + angle_delta, -MAX_SAIL_ANGLE_DEGREES, MAX_SAIL_ANGLE_DEGREES
+	)
+	_main_yard.rotation_degrees.y = sail_angle_degrees
+	_fore_yard.rotation_degrees.y = sail_angle_degrees
+
+func step_sail_length(step_delta: int) -> void:
+	var next_step := clampi(_sail_length_step + step_delta, 0, MAX_SAIL_LENGTH_STEP)
+	if next_step == _sail_length_step:
+		return
+
+	_sail_length_step = next_step
+	_main_sail.mesh = main_sail_meshes[_sail_length_step]
+	_fore_sail.mesh = fore_sail_meshes[_sail_length_step]
+
 func _physics_process(delta: float) -> void:
-	_steering = move_toward(_steering, steering_input, STEERING_RESPONSE * delta)
+	_steering = clampf(_steering + steering_input * STEERING_SPEED * delta, -1.0, 1.0)
 	_wheel.rotation.z = -_steering * WHEEL_ANGLE
 	_rudder_pivot.basis = Basis(RUDDER_HINGE_AXIS, _steering * RUDDER_ANGLE)
 
@@ -35,6 +73,7 @@ func _physics_process(delta: float) -> void:
 
 	var state := PhysicsServer3D.body_get_direct_state(get_rid())
 	_apply_helm(state)
+	_apply_sail_drive(state)
 
 	if not is_instance_valid(water) or _float_points.is_empty():
 		return
@@ -63,3 +102,15 @@ func _apply_helm(state: PhysicsDirectBodyState3D) -> void:
 	if yaw_inverse_inertia > 0.0:
 		var yaw_error := -_steering * deg_to_rad(turn_speed_degrees) - state.angular_velocity.y
 		state.apply_torque(Vector3.UP * (yaw_error * 2.5 / yaw_inverse_inertia))
+
+func _apply_sail_drive(state: PhysicsDirectBodyState3D) -> void:
+	if _sail_length_step == 0:
+		return
+
+	var forward := -state.transform.basis.z.slide(Vector3.UP).normalized()
+	var forward_speed := state.linear_velocity.dot(forward)
+	var target_speed := max_sail_speed * sail_length_percent / 100.0
+	# Counter linear damping at cruising speed while allowing the hull to coast.
+	var acceleration := (target_speed - forward_speed) * SAIL_SPEED_RESPONSE
+	acceleration += target_speed * state.total_linear_damp
+	state.apply_central_force(forward * (maxf(acceleration, 0.0) * mass))

@@ -113,6 +113,42 @@ _subresources={
 "save_to_file/fallback_path": "res://assets/ship/meshes/fore_sail.res",
 "save_to_file/path": "uid://glb5ausfymx5"
 },
+"pirate-ship-kit_Fore Sail 25_": {
+"generate/lightmap_uv": 0,
+"generate/lods": 0,
+"generate/shadow_meshes": 0,
+"lods/normal_merge_angle": 20.0,
+"save_to_file/enabled": true,
+"save_to_file/fallback_path": "res://assets/ship/meshes/fore_sail_25.res",
+"save_to_file/path": "uid://c1lj5nqsiab1m"
+},
+"pirate-ship-kit_Fore Sail 50_": {
+"generate/lightmap_uv": 0,
+"generate/lods": 0,
+"generate/shadow_meshes": 0,
+"lods/normal_merge_angle": 20.0,
+"save_to_file/enabled": true,
+"save_to_file/fallback_path": "res://assets/ship/meshes/fore_sail_50.res",
+"save_to_file/path": "uid://coql24t0gvxpo"
+},
+"pirate-ship-kit_Fore Sail 75_": {
+"generate/lightmap_uv": 0,
+"generate/lods": 0,
+"generate/shadow_meshes": 0,
+"lods/normal_merge_angle": 20.0,
+"save_to_file/enabled": true,
+"save_to_file/fallback_path": "res://assets/ship/meshes/fore_sail_75.res",
+"save_to_file/path": "uid://b6tsmvpt34mcx"
+},
+"pirate-ship-kit_Fore Sail Furled": {
+"generate/lightmap_uv": 0,
+"generate/lods": 0,
+"generate/shadow_meshes": 0,
+"lods/normal_merge_angle": 20.0,
+"save_to_file/enabled": true,
+"save_to_file/fallback_path": "res://assets/ship/meshes/fore_sail_furled.res",
+"save_to_file/path": "uid://pb6es1m3tgaq"
+},
 "pirate-ship-kit_Fore Yard": {
 "generate/lightmap_uv": 0,
 "generate/lods": 0,
@@ -221,6 +257,42 @@ _subresources={
 "save_to_file/fallback_path": "res://assets/ship/meshes/main_sail.res",
 "save_to_file/path": "uid://c3qrfe75ykh2y"
 },
+"pirate-ship-kit_Main Sail 25_": {
+"generate/lightmap_uv": 0,
+"generate/lods": 0,
+"generate/shadow_meshes": 0,
+"lods/normal_merge_angle": 20.0,
+"save_to_file/enabled": true,
+"save_to_file/fallback_path": "res://assets/ship/meshes/main_sail_25.res",
+"save_to_file/path": "uid://cen155g4ve0v0"
+},
+"pirate-ship-kit_Main Sail 50_": {
+"generate/lightmap_uv": 0,
+"generate/lods": 0,
+"generate/shadow_meshes": 0,
+"lods/normal_merge_angle": 20.0,
+"save_to_file/enabled": true,
+"save_to_file/fallback_path": "res://assets/ship/meshes/main_sail_50.res",
+"save_to_file/path": "uid://tla4pqenjurr"
+},
+"pirate-ship-kit_Main Sail 75_": {
+"generate/lightmap_uv": 0,
+"generate/lods": 0,
+"generate/shadow_meshes": 0,
+"lods/normal_merge_angle": 20.0,
+"save_to_file/enabled": true,
+"save_to_file/fallback_path": "res://assets/ship/meshes/main_sail_75.res",
+"save_to_file/path": "uid://bmxhccgudbsse"
+},
+"pirate-ship-kit_Main Sail Furled": {
+"generate/lightmap_uv": 0,
+"generate/lods": 0,
+"generate/shadow_meshes": 0,
+"lods/normal_merge_angle": 20.0,
+"save_to_file/enabled": true,
+"save_to_file/fallback_path": "res://assets/ship/meshes/main_sail_furled.res",
+"save_to_file/path": "uid://dj200i6c3n4nl"
+},
 "pirate-ship-kit_Main Yard": {
 "generate/lightmap_uv": 0,
 "generate/lods": 0,
@@ -275,14 +347,14 @@ _subresources={
 "save_to_file/fallback_path": "res://assets/ship/meshes/rudder.res",
 "save_to_file/path": "uid://stgna86ngwxq"
 },
-"pirate-ship-kit_Starboard Helm Stair": {
+"pirate-ship-kit_Sail Winch": {
 "generate/lightmap_uv": 0,
 "generate/lods": 0,
 "generate/shadow_meshes": 0,
 "lods/normal_merge_angle": 20.0,
 "save_to_file/enabled": true,
-"save_to_file/fallback_path": "res://assets/ship/meshes/starboard_helm_stair.res",
-"save_to_file/path": "uid://d1e11yewy8hsf"
+"save_to_file/fallback_path": "res://assets/ship/meshes/sail_winch.res",
+"save_to_file/path": "uid://b6jmhxl7wyqr7"
 },
 "pirate-ship-kit_Starboard Stern Boarding Ladder": {
 "generate/lightmap_uv": 0,
