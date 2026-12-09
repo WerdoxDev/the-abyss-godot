@@ -4,14 +4,20 @@ extends MeshInstance3D
 const FFTWaveBand = preload("res://scripts/fft_wave_band.gd")
 const WaterLodMesh = preload("res://scripts/water_lod_mesh.gd")
 const WaterMeshProfile = preload("res://scripts/water_mesh_profile.gd")
+const WaterWake = preload("res://scripts/water_wake.gd")
 const MAX_WAVE_ZONES := 16 # Match the uniform arrays in water.gdshader.
 const MAX_FOAM_SOURCES := 16 # Match the uniform arrays in water.gdshader.
+const MAX_WAKE_SEGMENTS := 64 # Match the uniform arrays in water.gdshader.
+const WAKE_SAMPLE_INTERVAL := 0.18
+const CHOP_LENGTHS := Vector2(4.0, 1.4)
 const FOAM_FADE_DISTANCE := 120.0
 const FOAM_CULL_DISTANCE := 160.0
 # The ship's stepped walls are built on a quarter-meter grid.
 const HOLD_MASK_TEXELS_PER_METER := 4.0
 
 @export_range(0.0, 2.0, 0.01, "or_greater") var wave_height_scale := 1.0
+## Pulls the surface horizontally toward wave crests. Zero disables horizontal displacement.
+@export_range(0.0, 2.0, 0.05) var choppiness := 1.25
 ## Mesh whose port and starboard walls define the gap in the rendered water.
 @export var hold_walls: MeshInstance3D
 
@@ -48,6 +54,11 @@ var _hold_mask_active := false
 var _foam_profiles: Array[Image] = []
 var _warned_about_foam_limit := false
 
+var _last_wake_sample := -WAKE_SAMPLE_INTERVAL
+var _wake_positions: Dictionary[int, Vector2] = {}
+var _wake_paths := PackedVector4Array()
+var _wake_styles := PackedVector4Array()
+
 @onready var _material := material_override as ShaderMaterial
 
 func _ready() -> void:
@@ -62,6 +73,7 @@ func _ready() -> void:
 		_material.set_shader_parameter("wind_wave_alt_map", _wind_waves.textures[1])
 		_material.set_shader_parameter("wind_wave_uv", _wind_waves.uv_scale)
 		_material.set_shader_parameter("wave_slope_variances", Vector2(_swell.slope_variance, _wind_waves.slope_variance))
+		_material.set_shader_parameter("wave_chop_lengths", CHOP_LENGTHS)
 
 	if lod_enabled:
 		_setup_lod_mesh()
@@ -106,6 +118,8 @@ func _physics_process(delta: float) -> void:
 	_wave_step = delta
 	_wave_texture_index = 1 - _wave_texture_index
 	_update_waves(delta)
+	if _material != null and _elapsed - _last_wake_sample >= WAKE_SAMPLE_INTERVAL:
+		_update_wakes()
 
 func covers_position(world_position: Vector3) -> bool:
 	if _lod_mesh != null:
@@ -124,8 +138,21 @@ func sample_surface(world_xz: Vector2) -> Vector2:
 	var surface := Vector2(global_position.y, 0.0)
 	if _swell == null:
 		return surface
+
+	# Solve for the mesh coordinates that move to the requested point in world space.
+	var base_xz := world_xz
+	var sample := _sample_mesh(base_xz)
+	for iteration in 3:
+		var next_xz := world_xz - Vector2(sample.z, sample.w)
+		if next_xz.distance_squared_to(base_xz) < 0.000001:
+			break
+		base_xz = next_xz
+		sample = _sample_mesh(base_xz)
+	return surface + Vector2(sample.x, sample.y)
+
+func _sample_mesh(world_xz: Vector2) -> Vector4:
 	if _mesh_spacing.x == 0.0 or _mesh_spacing.y == 0.0:
-		return surface + _sample_scaled_bands(world_xz)
+		return _sample_scaled_bands(world_xz)
 
 	# Sample three corners to match the rendered triangles on the finest grid.
 	# In LOD mode the grid origin stays fixed when the render patch moves.
@@ -139,12 +166,10 @@ func sample_surface(world_xz: Vector2) -> Vector2:
 	var sample_z := _sample_mesh_vertex(corner + Vector2(0.0, _mesh_spacing.y))
 	if fraction.x + fraction.y <= 1.0:
 		var first := _sample_mesh_vertex(corner)
-		surface += first + (sample_x - first) * fraction.x + (sample_z - first) * fraction.y
-	else:
-		var last := _sample_mesh_vertex(corner + _mesh_spacing)
-		surface += last + (sample_x - last) * (1.0 - fraction.y) + (sample_z - last) * (1.0 - fraction.x)
+		return first + (sample_x - first) * fraction.x + (sample_z - first) * fraction.y
 
-	return surface
+	var last := _sample_mesh_vertex(corner + _mesh_spacing)
+	return last + (sample_x - last) * (1.0 - fraction.y) + (sample_z - last) * (1.0 - fraction.x)
 
 func _setup_lod_mesh() -> void:
 	var cell_size := maxf(lod_near_cell_size, 0.1)
@@ -275,12 +300,78 @@ func _update_foam_sources(camera: Camera3D) -> void:
 		_material.set_shader_parameter("foam_spans", spans)
 		_material.set_shader_parameter("foam_styles", styles)
 
-func _sample_mesh_vertex(local_xz: Vector2) -> Vector2:
+func _update_wakes() -> void:
+	var delta := _elapsed - _last_wake_sample
+	_last_wake_sample = _elapsed
+	var paths := PackedVector4Array()
+	var styles := PackedVector4Array()
+	for index in _wake_paths.size():
+		var style := _wake_styles[index]
+		if _elapsed - style.x < style.w:
+			paths.append(_wake_paths[index])
+			styles.append(style)
+
+	var positions: Dictionary[int, Vector2] = {}
+	for node in get_tree().get_nodes_in_group(WaterWake.GROUP):
+		var source := node as WaterWake
+		if source == null or not source.enabled or source.strength <= 0.0 or not source.is_visible_in_tree():
+			continue
+		if source.get_world_3d() != get_world_3d() or not covers_position(source.global_position):
+			continue
+
+		var world_position := source.global_position
+		var position := Vector2(world_position.x, world_position.z)
+		if absf(world_position.y - sample_surface(position).x) > source.contact_depth:
+			continue
+
+		var id := source.get_instance_id()
+		positions[id] = position
+		if not _wake_positions.has(id):
+			continue
+
+		var previous := _wake_positions[id]
+		var distance := previous.distance_to(position)
+		var strength := source.strength * smoothstep(0.25, 2.5, distance / delta)
+		# Skip teleports so they don't leave a line across the water.
+		if strength > 0.0 and distance < maxf(4.0, source.width * 3.0):
+			paths.append(Vector4(previous.x, previous.y, position.x, position.y))
+			styles.append(Vector4(_elapsed, source.width, strength, source.lifetime))
+
+	_wake_positions = positions
+	if paths.size() > MAX_WAKE_SEGMENTS:
+		paths = paths.slice(-MAX_WAKE_SEGMENTS)
+		styles = styles.slice(-MAX_WAKE_SEGMENTS)
+	if paths != _wake_paths or styles != _wake_styles:
+		_wake_paths = paths
+		_wake_styles = styles
+		_upload_wakes()
+
+func _upload_wakes() -> void:
+	_material.set_shader_parameter("wake_segment_count", _wake_paths.size())
+	if _wake_paths.is_empty():
+		return
+
+	var min_corner := Vector2(INF, INF)
+	var max_corner := Vector2(-INF, -INF)
+	for index in _wake_paths.size():
+		var path := _wake_paths[index]
+		var start := Vector2(path.x, path.y)
+		var end := Vector2(path.z, path.w)
+		var padding := Vector2.ONE * (_wake_styles[index].y * 1.75)
+		min_corner = min_corner.min(start.min(end) - padding)
+		max_corner = max_corner.max(start.max(end) + padding)
+	_material.set_shader_parameter("wake_bounds", Vector4(min_corner.x, min_corner.y, max_corner.x, max_corner.y))
+	_material.set_shader_parameter("wake_paths", _wake_paths)
+	_material.set_shader_parameter("wake_styles", _wake_styles)
+
+func _sample_mesh_vertex(local_xz: Vector2) -> Vector4:
 	var world := to_global(Vector3(local_xz.x, 0.0, local_xz.y))
 	return _sample_scaled_bands(Vector2(world.x, world.z))
 
-func _sample_scaled_bands(world_xz: Vector2) -> Vector2:
-	var waves := _swell.sample(world_xz) + _wind_waves.sample(world_xz)
+func _sample_scaled_bands(world_xz: Vector2) -> Vector4:
+	var swell := _swell.sample(world_xz)
+	var wind_waves := _wind_waves.sample(world_xz)
+	var waves := swell + wind_waves
 	var scale := _wave_scale_at(world_xz, _surface_scale, _zone_shapes, _zone_strengths)
 	var surface := waves * scale
 
@@ -289,7 +380,11 @@ func _sample_scaled_bands(world_xz: Vector2) -> Vector2:
 		var previous_scale := _wave_scale_at(world_xz, _previous_surface_scale,
 			_previous_zone_shapes, _previous_zone_strengths)
 		surface.y += waves.x * (scale - previous_scale) * _scale_change_inverse_delta
-	return surface
+
+	var offset := (Vector2(swell.z, swell.w) * CHOP_LENGTHS.x + Vector2(wind_waves.z, wind_waves.w) * CHOP_LENGTHS.y)
+	offset *= choppiness * scale
+	offset /= 1.0 + offset.length()
+	return Vector4(surface.x, surface.y, offset.x, offset.y)
 
 func _wave_scale_at(world_xz: Vector2, base_scale: float, shapes: PackedVector4Array,
 		strengths: PackedFloat32Array) -> float:
@@ -310,6 +405,7 @@ func _update_waves(delta: float = 0.0) -> void:
 
 	if _material != null:
 		_material.set_shader_parameter("wave_height_scale", _surface_scale)
+		_material.set_shader_parameter("wave_choppiness", choppiness)
 
 func _update_wave_zones(delta: float) -> void:
 	var shapes := PackedVector4Array()

@@ -49,6 +49,7 @@
 [ext_resource type="ArrayMesh" uid="uid://cr44gcqkqdlmv" path="res://assets/ship/meshes/supply_chest.res" id="supply_chest"]
 [ext_resource type="ArrayMesh" uid="uid://bwrqablhs867y" path="res://assets/ship/meshes/supply_chest_lid.res" id="supply_chest_lid"]
 [ext_resource type="Script" uid="uid://thqucff0owgv" path="res://scripts/water_foam.gd" id="water_foam"]
+[ext_resource type="Script" uid="uid://dsu5bxw5r5ws7" path="res://scripts/water_wake.gd" id="water_wake"]
 [ext_resource type="ArrayMesh" uid="uid://bfa4opevnl6ny" path="res://assets/ship/meshes/wheel.res" id="wheel"]
 [ext_resource type="ArrayMesh" uid="uid://c46dtove5vl3f" path="res://assets/ship/meshes/wheel_pedestal.res" id="wheel_pedestal"]
 
@@ -303,6 +304,14 @@ mesh = ExtResource("hull_and_bulwarks")
 script = ExtResource("water_foam")
 width = 2.0
 strength = 1.0
+
+[node name="WaterWake" type="Marker3D" parent="."]
+position = Vector3(0, 1.3, 15)
+script = ExtResource("water_wake")
+width = 2.75
+strength = 0.95
+lifetime = 8.0
+contact_depth = 1.6
 
 [node name="HoldWalls" type="MeshInstance3D" parent="." unique_id=1942868073]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.25, 0.5)

@@ -158,21 +158,29 @@ func _inverse_fft_axis(stride: int, line_stride: int) -> void:
 
 func _upload_texture(texture: ImageTexture) -> void:
 	var gradient_scale := 0.5 * _samples_per_meter
+	var curvature_scale := _samples_per_meter * _samples_per_meter
 	for z in _size:
 		var row := z * _size
 		var previous_row := ((z - 1) & _mask) * _size
 		var next_row := ((z + 1) & _mask) * _size
 		for x in _size:
 			var index := (row + x) * 4
-			_texels[index] = _surface[row + x].x
-			_texels[index + 1] = (_surface[row + ((x + 1) & _mask)].x
-				- _surface[row + ((x - 1) & _mask)].x) * gradient_scale
-			_texels[index + 2] = (_surface[next_row + x].x - _surface[previous_row + x].x) * gradient_scale
+			var height := _surface[row + x].x
+			var left := _surface[row + ((x - 1) & _mask)].x
+			var right := _surface[row + ((x + 1) & _mask)].x
+			var near := _surface[previous_row + x].x
+			var far := _surface[next_row + x].x
+			_texels[index] = height
+			_texels[index + 1] = (right - left) * gradient_scale
+			_texels[index + 2] = (far - near) * gradient_scale
+			# The negative Laplacian measures how strongly the horizontal flow converges.
+			_texels[index + 3] = (4.0 * height - left - right - near - far) * curvature_scale
 
 	_image.set_data(_size, _size, false, Image.FORMAT_RGBAF, _texels.to_byte_array())
 	texture.update(_image)
 
-func sample(world_xz: Vector2) -> Vector2:
+## Returns height, vertical velocity and the height gradient in XZ.
+func sample(world_xz: Vector2) -> Vector4:
 	# Match the repeating texture's linear filtering and texel-center offset.
 	var grid_position := world_xz * _samples_per_meter
 	var corner := grid_position.floor()
@@ -182,6 +190,10 @@ func sample(world_xz: Vector2) -> Vector2:
 	var row := (int(corner.y) & _mask) * _size
 	var next_row := ((int(corner.y) + 1) & _mask) * _size
 
-	var near := _surface[row + x].lerp(_surface[row + next_x], fraction.x)
-	var far := _surface[next_row + x].lerp(_surface[next_row + next_x], fraction.x)
+	var near := _sample_texel(row + x).lerp(_sample_texel(row + next_x), fraction.x)
+	var far := _sample_texel(next_row + x).lerp(_sample_texel(next_row + next_x), fraction.x)
 	return near.lerp(far, fraction.y)
+
+func _sample_texel(index: int) -> Vector4:
+	var texel := index * 4
+	return Vector4(_texels[texel], _surface[index].y, _texels[texel + 1], _texels[texel + 2])

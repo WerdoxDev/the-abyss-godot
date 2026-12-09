@@ -1,7 +1,7 @@
 shader_type spatial;
-render_mode world_vertex_coords;
+render_mode world_vertex_coords, depth_draw_always;
 
-// Each band alternates between two maps of height and XZ height gradient.
+// Each band alternates between two maps of height, XZ gradient and convergence.
 uniform sampler2D swell_map : hint_default_black, filter_linear, repeat_enable;
 uniform sampler2D swell_alt_map : hint_default_black, filter_linear, repeat_enable;
 uniform sampler2D wind_wave_map : hint_default_black, filter_linear, repeat_enable;
@@ -12,6 +12,8 @@ uniform float wave_blend = 0.0;
 uniform float water_time = 0.0;
 uniform vec2 wave_slope_variances;
 uniform float wave_height_scale;
+uniform float wave_choppiness = 1.25;
+uniform vec2 wave_chop_lengths;
 uniform int wave_zone_count = 0;
 // Zone shape stores center XZ, inner radius and outer radius.
 uniform vec4 wave_zone_shapes[16];
@@ -29,6 +31,18 @@ uniform vec4 foam_profile_bounds[16];
 uniform vec4 foam_spans[16];
 uniform vec2 foam_styles[16];
 uniform vec3 foam_color : source_color = vec3(0.76, 0.89, 0.86);
+uniform float crest_foam_strength : hint_range(0.0, 1.0, 0.01) = 0.78;
+
+uniform int wake_segment_count = 0;
+uniform vec4 wake_bounds;
+uniform vec4 wake_paths[64];
+// Birth time, initial half-width, strength and lifetime.
+uniform vec4 wake_styles[64];
+
+uniform sampler2D refraction_screen : hint_screen_texture, filter_linear, repeat_disable;
+uniform sampler2D refraction_depth : hint_depth_texture, filter_nearest, repeat_disable;
+uniform float refraction_strength : hint_range(0.0, 1.0, 0.01) = 0.65;
+uniform bool screen_reflections_enabled = false;
 
 uniform vec3 deep_color : source_color = vec3(0.035, 0.23, 0.31);
 uniform vec3 crest_color : source_color = vec3(0.11, 0.53, 0.51);
@@ -40,9 +54,9 @@ instance uniform float lod_near_radius = 0.0;
 const float WATER_F0 = 0.02;
 const int FOAM_ROW_SAMPLES = 9;
 
-varying vec2 world_xz;
+varying vec2 wave_xz;
 varying float wave_height;
-varying float surface_world_y;
+varying vec3 surface_position;
 varying vec3 wave_scale;
 varying vec3 hold_position;
 varying flat vec2 lod_camera_xz;
@@ -88,26 +102,36 @@ vec3 wave_detail_at(vec2 position, vec2 camera_xz) {
 	return 1.0 - smoothstep(vec3(2.0, 1.5, 1.0), vec3(6.0, 3.0, 2.0), vec3(distance_in_patches));
 }
 
-vec3 sample_wave_band(sampler2D first_map, sampler2D second_map, vec2 uv) {
-	return mix(textureLod(first_map, uv, 0.0).rgb, textureLod(second_map, uv, 0.0).rgb, wave_blend);
+vec4 sample_wave_band(sampler2D first_map, sampler2D second_map, vec2 uv) {
+	return mix(textureLod(first_map, uv, 0.0), textureLod(second_map, uv, 0.0), wave_blend);
+}
+
+void sample_waves(vec2 position, vec2 detail, out vec4 swell, out vec4 wind_wave) {
+	swell = vec4(0.0);
+	wind_wave = vec4(0.0);
+	if (detail.x > 0.0) {
+		swell = detail.x * sample_wave_band(swell_map, swell_alt_map, position * swell_uv.x + swell_uv.y);
+	}
+	if (detail.y > 0.0) {
+		wind_wave = detail.y * sample_wave_band(wind_wave_map, wind_wave_alt_map, position * wind_wave_uv.x + wind_wave_uv.y);
+	}
 }
 
 void vertex() {
-	world_xz = VERTEX.xz;
+	wave_xz = VERTEX.xz;
 	lod_camera_xz = MAIN_CAM_INV_VIEW_MATRIX[3].xz;
-	vec3 detail = wave_detail_at(world_xz, lod_camera_xz);
-	float height = 0.0;
-	wave_scale = wave_scale_at(world_xz);
-	if (detail.x > 0.0) {
-		height += detail.x * sample_wave_band(swell_map, swell_alt_map, world_xz * swell_uv.x + swell_uv.y).r;
-	}
-	if (detail.y > 0.0) {
-		height += detail.y * sample_wave_band(wind_wave_map, wind_wave_alt_map, world_xz * wind_wave_uv.x + wind_wave_uv.y).r;
-	}
+	vec3 detail = wave_detail_at(wave_xz, lod_camera_xz);
+	wave_scale = wave_scale_at(wave_xz);
+	vec4 swell;
+	vec4 wind_wave;
+	sample_waves(wave_xz, detail.xy, swell, wind_wave);
 
-	wave_height = height * wave_scale.x;
+	vec2 offset = (wave_chop_lengths.x * swell.gb + wave_chop_lengths.y * wind_wave.gb) * (wave_choppiness * wave_scale.x);
+	// Limit the shift smoothly in the roughest wave zones.
+	VERTEX.xz += offset / (1.0 + length(offset));
+	wave_height = (swell.r + wind_wave.r) * wave_scale.x;
 	VERTEX.y += wave_height;
-	surface_world_y = VERTEX.y;
+	surface_position = VERTEX;
 	hold_position = (world_to_hold * vec4(VERTEX, 1.0)).xyz;
 }
 
@@ -193,16 +217,90 @@ float foam_at_source(vec3 world_position, int index) {
 	return (1.0 - smoothstep(width * 0.12, width, nearest)) * style.y * vertical_fade;
 }
 
+float wake_foam_at(vec2 position) {
+	if (wake_segment_count == 0 || any(lessThan(position, wake_bounds.xy)) || any(greaterThan(position, wake_bounds.zw))) {
+		return 0.0;
+	}
+	float visibility = 1.0 - smoothstep(120.0, 160.0, distance(position, lod_camera_xz));
+	if (visibility <= 0.0) {
+		return 0.0;
+	}
+
+	float foam = 0.0;
+	for (int index = 0; index < min(wake_segment_count, 64); index++) {
+		vec4 path = wake_paths[index];
+		vec4 style = wake_styles[index];
+		float age = clamp((water_time - style.x) / style.w, 0.0, 1.0);
+		float width = style.y * mix(1.0, 1.75, age);
+		vec2 gap = max(max(min(path.xy, path.zw) - position, position - max(path.xy, path.zw)), vec2(0.0));
+		if (any(greaterThanEqual(gap, vec2(width))) || age >= 1.0) {
+			continue;
+		}
+
+		vec2 line = path.zw - path.xy;
+		vec2 offset = position - path.xy;
+		float along = clamp(dot(offset, line) / dot(line, line), 0.0, 1.0);
+		float across = length(offset - along * line) / width;
+		float center = 1.0 - smoothstep(0.08, 0.59, across);
+		float edges = smoothstep(0.28, 0.58, across) * (1.0 - smoothstep(0.62, 1.0, across));
+		float trail = max(center * mix(0.95, 0.28, age), edges * 0.65);
+		foam = max(foam, trail * style.z * (1.0 - smoothstep(0.05, 1.0, age)));
+	}
+	return foam * visibility;
+}
+
+vec3 view_position_at(vec2 uv, float depth, mat4 inverse_projection) {
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	depth = depth * 2.0 - 1.0;
+#endif
+	vec4 position = inverse_projection * vec4(uv * 2.0 - 1.0, depth, 1.0);
+	return position.xyz / position.w;
+}
+
+vec4 screen_reflection(vec3 origin, vec3 ray, vec3 view_up, mat4 projection, mat4 inverse_projection) {
+	if (dot(ray, view_up) <= 0.0) {
+		return vec4(0.0);
+	}
+
+	// Trace nearby opaque geometry using the screen buffers available to refractive water.
+	float travel = 0.18;
+	for (int index = 0; index < 8; index++) {
+		float step_size = 0.32 + 0.5 * travel;
+		vec3 point = origin + ray * travel;
+		if (point.z >= -0.02) {
+			break;
+		}
+		vec4 clip = projection * vec4(point, 1.0);
+		vec2 uv = clip.xy / clip.w * 0.5 + 0.5;
+		vec2 edge = min(uv, 1.0 - uv);
+		float edge_distance = min(edge.x, edge.y);
+		if (edge_distance <= 0.0) {
+			break;
+		}
+
+		float depth = textureLod(refraction_depth, uv, 0.0).r;
+		if (depth > 0.0) {
+			vec3 hit = view_position_at(uv, depth, inverse_projection);
+			float gap = hit.z - point.z;
+			if (gap >= 0.0 && gap < 0.18 + step_size && dot(hit - origin, view_up) > 0.03) {
+				float fade = smoothstep(0.0, 0.075, edge_distance) * (1.0 - smoothstep(6.0, 18.0, travel));
+				return vec4(textureLod(refraction_screen, uv, 0.0).rgb, fade);
+			}
+		}
+		travel += step_size;
+	}
+	return vec4(0.0);
+}
+
 void fragment() {
-	vec3 detail = wave_detail_at(world_xz, lod_camera_xz);
-	vec3 waves = vec3(0.0);
-	if (detail.x > 0.0) {
-		waves += detail.x * sample_wave_band(swell_map, swell_alt_map, world_xz * swell_uv.x + swell_uv.y);
-	}
-	if (detail.y > 0.0) {
-		waves += detail.y * sample_wave_band(wind_wave_map, wind_wave_alt_map, world_xz * wind_wave_uv.x + wind_wave_uv.y);
-	}
+	vec3 detail = wave_detail_at(wave_xz, lod_camera_xz);
+	vec4 swell;
+	vec4 wind_wave;
+	sample_waves(wave_xz, detail.xy, swell, wind_wave);
+	vec4 waves = swell + wind_wave;
+	float convergence = wave_scale.x * dot(wave_chop_lengths, vec2(swell.a, wind_wave.a));
 	vec2 slope = wave_scale.x * waves.gb + waves.r * wave_scale.yz;
+	slope /= clamp(1.0 - wave_choppiness * convergence, 0.6, 1.4);
 
 	mat3 view_rotation = mat3(VIEW_MATRIX);
 	vec3 wave_normal = normalize(view_rotation * vec3(-slope.x, 1.0, -slope.y));
@@ -222,8 +320,8 @@ void fragment() {
 	slope_variance += wave_scale.x * wave_scale.x * dot(unresolved, wave_slope_variances);
 
 	// Keep fine ripples out of the normal used for screen-space reflections.
-	vec2 flow = ripple_offset(world_xz * 0.92 - vec2(0.21, 0.11) * water_time);
-	vec2 ripple_position = world_xz + vec2(-slope.y, slope.x) + 0.42 * flow;
+	vec2 flow = ripple_offset(wave_xz * 0.92 - vec2(0.21, 0.11) * water_time);
+	vec2 ripple_position = wave_xz + vec2(-slope.y, slope.x) + 0.42 * flow;
 	mat2 ripple_footprint = mat2(dFdx(ripple_position), dFdy(ripple_position));
 	glint_normal = wave_normal;
 	glint_strength = 1.0;
@@ -255,12 +353,13 @@ void fragment() {
 		}
 	}
 
-	float foam = 0.0;
-	vec3 surface_position = vec3(world_xz.x, surface_world_y, world_xz.y);
+	float crest_foam = smoothstep(0.28, 0.75, wave_height) * smoothstep(0.16, 0.42, convergence);
+	float foam = max(crest_foam * crest_foam_strength, wake_foam_at(surface_position.xz));
 	for (int index = 0; index < min(foam_source_count, 16); index++) {
 		foam = max(foam, foam_at_source(surface_position, index));
 	}
 	if (foam > 0.0) {
+		vec2 world_xz = surface_position.xz;
 		float foam_flow = ripple_offset(world_xz * 2.7 + vec2(0.28, -0.19) * water_time).x;
 		float bubbles = ripple_offset(world_xz * 9.0 - vec2(0.43, 0.31) * water_time).y;
 		float coverage = smoothstep(-0.25, 0.45, foam_flow + 0.45 * bubbles);
@@ -271,6 +370,53 @@ void fragment() {
 		water_coverage = 1.0 - foam;
 		crest_scatter *= water_coverage;
 	}
+
+	vec3 view_up = view_rotation * vec3(0.0, 1.0, 0.0);
+	vec3 screen_light = vec3(0.0);
+	float view_distance = length(VERTEX);
+	if (screen_reflections_enabled && water_coverage > 0.0 && fresnel > 0.06 && view_distance < 70.0) {
+		vec4 reflection = screen_reflection(VERTEX, reflect(-VIEW, wave_normal), view_up, PROJECTION_MATRIX, INV_PROJECTION_MATRIX);
+		float reflectance = mix(WATER_F0, 1.0, fresnel) * smoothstep(0.06, 0.22, fresnel);
+		float fade = 1.0 - smoothstep(45.0, 70.0, view_distance);
+		screen_light = reflection.rgb * (reflection.a * water_coverage * reflectance * fade);
+	}
+
+	if (refraction_strength > 0.0 && water_coverage > 0.0 && fresnel < 0.98) {
+		float depth = textureLod(refraction_depth, SCREEN_UV, 0.0).r;
+		if (depth > 0.0) {
+			vec3 behind = view_position_at(SCREEN_UV, depth, INV_PROJECTION_MATRIX);
+			float water_depth = dot(VERTEX - behind, view_up);
+			if (water_depth > 0.0 && behind.z < VERTEX.z) {
+				vec3 ray = refract(-VIEW, glint_normal, 0.75);
+				float travel = min(VERTEX.z - behind.z, 4.0) / max(-ray.z, 0.1);
+				vec4 projected = PROJECTION_MATRIX * vec4(VERTEX + ray * travel, 1.0);
+				vec2 offset = projected.xy / projected.w * 0.5 + 0.5 - SCREEN_UV;
+				vec2 edge = min(SCREEN_UV, vec2(1.0) - SCREEN_UV);
+				float edge_fade = smoothstep(0.0, 0.045, min(edge.x, edge.y));
+				vec2 uv = SCREEN_UV + clamp(offset, vec2(-0.035), vec2(0.035)) * (edge_fade * refraction_strength);
+
+				// Reject samples that bend across the waterline or onto foreground geometry.
+				float shifted_depth = textureLod(refraction_depth, uv, 0.0).r;
+				if (shifted_depth > 0.0) {
+					vec3 shifted = view_position_at(uv, shifted_depth, INV_PROJECTION_MATRIX);
+					if (shifted.z < VERTEX.z && dot(VERTEX - shifted, view_up) > 0.0) {
+						behind = shifted;
+					} else {
+						uv = SCREEN_UV;
+					}
+				} else {
+					uv = SCREEN_UV;
+				}
+
+				float distance_in_water = length(behind - VERTEX);
+				float transmission = refraction_strength * water_coverage * (1.0 - fresnel) * exp(-0.35 * distance_in_water);
+				vec3 tint = exp(-vec3(0.42, 0.14, 0.065) * distance_in_water);
+				ALBEDO *= 1.0 - transmission;
+				screen_light += textureLod(refraction_screen, uv, 0.0).rgb * tint * transmission;
+			}
+		}
+	}
+	EMISSION = screen_light;
 }
 
 void light() {

@@ -4,6 +4,7 @@
 [ext_resource type="Script" uid="uid://debnmo4tre1ce" path="res://scripts/interaction_controller.gd" id="3_interaction_controller"]
 [ext_resource type="PackedScene" uid="uid://t2stdjh7u0g3" path="res://scenes/interaction_prompt.tscn" id="4_interaction_prompt"]
 [ext_resource type="Script" uid="uid://dfr1qadmns0bc" path="res://scripts/player_mount_controller.gd" id="5_mount_controller"]
+[ext_resource type="Script" uid="uid://dsu5bxw5r5ws7" path="res://scripts/water_wake.gd" id="6_water_wake"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_ig7tw"]
 height = 2.5
@@ -27,6 +28,10 @@ fov = 90.0
 [node name="CollisionShape3D" type="CollisionShape3D" parent="." unique_id=117077215]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.25, 0)
 shape = SubResource("CapsuleShape3D_ig7tw")
+
+[node name="WaterWake" type="Marker3D" parent="."]
+position = Vector3(0, 0.85, 0)
+script = ExtResource("6_water_wake")
 
 [node name="OmniLight3D" type="OmniLight3D" parent="." unique_id=8329304]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.32350826, 0)
