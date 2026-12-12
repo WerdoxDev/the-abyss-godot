@@ -1,0 +1,11 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/main.tscn" id="1_main"]
+[ext_resource type="PackedScene" path="res://scenes/cove_cliff.tscn" id="2_cliff"]
+
+[node name="CoveCliffPreview" instance=ExtResource("1_main")]
+
+[node name="CoveCliff" parent="." instance=ExtResource("2_cliff")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -14, -2.55, -23)
+
+[editable path="CoveCliff"]

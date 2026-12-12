@@ -1,0 +1,15 @@
+[remap]
+
+importer="voxel_tool.vox"
+type="Mesh"
+uid="uid://caebcjh6bq88k"
+path="res://.godot/imported/cove_island.vox-b535a9acb51334286056fc1c2b780ee6.mesh"
+
+[deps]
+
+source_file="res://assets/island/cove_island.vox"
+dest_files=["res://.godot/imported/cove_island.vox-b535a9acb51334286056fc1c2b780ee6.mesh"]
+
+[params]
+
+frame=0

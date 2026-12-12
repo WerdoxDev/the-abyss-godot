@@ -1,0 +1,415 @@
+[remap]
+
+importer="scene"
+importer_version=1
+type="PackedScene"
+uid="uid://c3e0yky0rrnj0"
+path="res://.godot/imported/cove_island.glb-7412fad19a4095094a5961791a2f8591.scn"
+
+[deps]
+
+source_file="res://assets/island/cove_island.glb"
+dest_files=["res://.godot/imported/cove_island.glb-7412fad19a4095094a5961791a2f8591.scn"]
+
+[params]
+
+nodes/root_type=""
+nodes/root_name=""
+nodes/root_script=null
+mesh_library/use_node_names_as_mesh_names=false
+array_mesh/deduplicate_surfaces=true
+nodes/apply_root_scale=true
+nodes/root_scale=1.0
+nodes/import_as_skeleton_bones=false
+nodes/use_name_suffixes=true
+nodes/use_node_type_suffixes=true
+meshes/ensure_tangents=true
+meshes/generate_lods=false
+meshes/create_shadow_meshes=true
+meshes/light_baking=1
+meshes/lightmap_texel_size=0.2
+meshes/force_disable_compression=true
+skins/use_named_skins=true
+animation/import=true
+animation/fps=30
+animation/trimming=false
+animation/remove_immutable_tracks=true
+animation/import_rest_as_RESET=false
+import_script/path=""
+materials/extract=0
+materials/extract_format=0
+materials/extract_path=""
+_subresources={
+"materials": {
+"Voxel Palette": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://assets/island/materials/cove_island_palette.tres",
+"use_external/path": "uid://bihtkf3a5tkqu"
+}
+},
+"meshes": {
+"cove_island_Beach Stone": {
+"generate/lightmap_uv": 0,
+"generate/lods": 0,
+"generate/shadow_meshes": 0,
+"lods/normal_merge_angle": 20.0,
+"save_to_file/enabled": true,
+"save_to_file/fallback_path": "res://assets/island/meshes/rocks/beach_stone.res",
+"save_to_file/path": "uid://cbsndxkh6l02q"
+},
+"cove_island_Beach and Trailhead": {
+"generate/lightmap_uv": 0,
+"generate/lods": 0,
+"generate/shadow_meshes": 0,
+"lods/normal_merge_angle": 20.0,
+"save_to_file/enabled": true,
+"save_to_file/fallback_path": "res://assets/island/meshes/terrain/beach_and_trailhead.res",
+"save_to_file/path": "uid://45e3odp5685l"
+},
+"cove_island_Broadleaf Tree": {
+"generate/lightmap_uv": 0,
+"generate/lods": 0,
+"generate/shadow_meshes": 0,
+"lods/normal_merge_angle": 20.0,
+"save_to_file/enabled": true,
+"save_to_file/fallback_path": "res://assets/island/meshes/vegetation/trees/broadleaf_tree.res",
+"save_to_file/path": "uid://dqxu5lf5532t8"
+},
+"cove_island_Coastal Scrub": {
+"generate/lightmap_uv": 0,
+"generate/lods": 0,
+"generate/shadow_meshes": 0,
+"lods/normal_merge_angle": 20.0,
+"save_to_file/enabled": true,
+"save_to_file/fallback_path": "res://assets/island/meshes/vegetation/ground_cover/coastal_scrub.res",
+"save_to_file/path": "uid://dsg321sbt6vbi"
+},
+"cove_island_Dock Deck": {
+"generate/lightmap_uv": 0,
+"generate/lods": 0,
+"generate/shadow_meshes": 0,
+"lods/normal_merge_angle": 20.0,
+"save_to_file/enabled": true,
+"save_to_file/fallback_path": "res://assets/island/meshes/port/dock_deck.res",
+"save_to_file/path": "uid://hryub57vfanb"
+},
+"cove_island_Dock Trestle": {
+"generate/lightmap_uv": 0,
+"generate/lods": 0,
+"generate/shadow_meshes": 0,
+"lods/normal_merge_angle": 20.0,
+"save_to_file/enabled": true,
+"save_to_file/fallback_path": "res://assets/island/meshes/port/dock_trestle.res",
+"save_to_file/path": "uid://bawab3yku5nlo"
+},
+"cove_island_East Cove Wall": {
+"generate/lightmap_uv": 0,
+"generate/lods": 0,
+"generate/shadow_meshes": 0,
+"lods/normal_merge_angle": 20.0,
+"save_to_file/enabled": true,
+"save_to_file/fallback_path": "res://assets/island/meshes/terrain/east_cove_wall.res",
+"save_to_file/path": "uid://dl5fe6hl3nctf"
+},
+"cove_island_East Headland 01": {
+"generate/lightmap_uv": 0,
+"generate/lods": 0,
+"generate/shadow_meshes": 0,
+"lods/normal_merge_angle": 20.0,
+"save_to_file/enabled": true,
+"save_to_file/fallback_path": "res://assets/island/meshes/terrain/east_headland_01.res",
+"save_to_file/path": "uid://lxofedw04yqg"
+},
+"cove_island_East Headland 02": {
+"generate/lightmap_uv": 0,
+"generate/lods": 0,
+"generate/shadow_meshes": 0,
+"lods/normal_merge_angle": 20.0,
+"save_to_file/enabled": true,
+"save_to_file/fallback_path": "res://assets/island/meshes/terrain/east_headland_02.res",
+"save_to_file/path": "uid://e1nev0aw0om8"
+},
+"cove_island_East Headland 03": {
+"generate/lightmap_uv": 0,
+"generate/lods": 0,
+"generate/shadow_meshes": 0,
+"lods/normal_merge_angle": 20.0,
+"save_to_file/enabled": true,
+"save_to_file/fallback_path": "res://assets/island/meshes/terrain/east_headland_03.res",
+"save_to_file/path": "uid://dsvs43fbh1t2"
+},
+"cove_island_East Headland 04": {
+"generate/lightmap_uv": 0,
+"generate/lods": 0,
+"generate/shadow_meshes": 0,
+"lods/normal_merge_angle": 20.0,
+"save_to_file/enabled": true,
+"save_to_file/fallback_path": "res://assets/island/meshes/terrain/east_headland_04.res",
+"save_to_file/path": "uid://0t6g4qfrq8rw"
+},
+"cove_island_East Inland Ridge 01": {
+"generate/lightmap_uv": 0,
+"generate/lods": 0,
+"generate/shadow_meshes": 0,
+"lods/normal_merge_angle": 20.0,
+"save_to_file/enabled": true,
+"save_to_file/fallback_path": "res://assets/island/meshes/terrain/east_inland_ridge_01.res",
+"save_to_file/path": "uid://byrpbhgyvix3"
+},
+"cove_island_East Inland Ridge 02": {
+"generate/lightmap_uv": 0,
+"generate/lods": 0,
+"generate/shadow_meshes": 0,
+"lods/normal_merge_angle": 20.0,
+"save_to_file/enabled": true,
+"save_to_file/fallback_path": "res://assets/island/meshes/terrain/east_inland_ridge_02.res",
+"save_to_file/path": "uid://chl86aulddkvq"
+},
+"cove_island_Grass and Wildflowers 01": {
+"generate/lightmap_uv": 0,
+"generate/lods": 0,
+"generate/shadow_meshes": 0,
+"lods/normal_merge_angle": 20.0,
+"save_to_file/enabled": true,
+"save_to_file/fallback_path": "res://assets/island/meshes/vegetation/ground_cover/grass_and_wildflowers_01.res",
+"save_to_file/path": "uid://dxx7oc3kass1j"
+},
+"cove_island_Grass and Wildflowers 02": {
+"generate/lightmap_uv": 0,
+"generate/lods": 0,
+"generate/shadow_meshes": 0,
+"lods/normal_merge_angle": 20.0,
+"save_to_file/enabled": true,
+"save_to_file/fallback_path": "res://assets/island/meshes/vegetation/ground_cover/grass_and_wildflowers_02.res",
+"save_to_file/path": "uid://dcmj3je5vf83"
+},
+"cove_island_Grass and Wildflowers 03": {
+"generate/lightmap_uv": 0,
+"generate/lods": 0,
+"generate/shadow_meshes": 0,
+"lods/normal_merge_angle": 20.0,
+"save_to_file/enabled": true,
+"save_to_file/fallback_path": "res://assets/island/meshes/vegetation/ground_cover/grass_and_wildflowers_03.res",
+"save_to_file/path": "uid://dem7jos0kpdpd"
+},
+"cove_island_Grass and Wildflowers 04": {
+"generate/lightmap_uv": 0,
+"generate/lods": 0,
+"generate/shadow_meshes": 0,
+"lods/normal_merge_angle": 20.0,
+"save_to_file/enabled": true,
+"save_to_file/fallback_path": "res://assets/island/meshes/vegetation/ground_cover/grass_and_wildflowers_04.res",
+"save_to_file/path": "uid://fps0klga6uq4"
+},
+"cove_island_Grass and Wildflowers 05": {
+"generate/lightmap_uv": 0,
+"generate/lods": 0,
+"generate/shadow_meshes": 0,
+"lods/normal_merge_angle": 20.0,
+"save_to_file/enabled": true,
+"save_to_file/fallback_path": "res://assets/island/meshes/vegetation/ground_cover/grass_and_wildflowers_05.res",
+"save_to_file/path": "uid://p82o5xfb5vde"
+},
+"cove_island_Grass and Wildflowers 06": {
+"generate/lightmap_uv": 0,
+"generate/lods": 0,
+"generate/shadow_meshes": 0,
+"lods/normal_merge_angle": 20.0,
+"save_to_file/enabled": true,
+"save_to_file/fallback_path": "res://assets/island/meshes/vegetation/ground_cover/grass_and_wildflowers_06.res",
+"save_to_file/path": "uid://b2og7p2rs6182"
+},
+"cove_island_Grass and Wildflowers 07": {
+"generate/lightmap_uv": 0,
+"generate/lods": 0,
+"generate/shadow_meshes": 0,
+"lods/normal_merge_angle": 20.0,
+"save_to_file/enabled": true,
+"save_to_file/fallback_path": "res://assets/island/meshes/vegetation/ground_cover/grass_and_wildflowers_07.res",
+"save_to_file/path": "uid://d1udkdt6nfcwx"
+},
+"cove_island_Grass and Wildflowers 08": {
+"generate/lightmap_uv": 0,
+"generate/lods": 0,
+"generate/shadow_meshes": 0,
+"lods/normal_merge_angle": 20.0,
+"save_to_file/enabled": true,
+"save_to_file/fallback_path": "res://assets/island/meshes/vegetation/ground_cover/grass_and_wildflowers_08.res",
+"save_to_file/path": "uid://cm5741cev7rbf"
+},
+"cove_island_Grass and Wildflowers 09": {
+"generate/lightmap_uv": 0,
+"generate/lods": 0,
+"generate/shadow_meshes": 0,
+"lods/normal_merge_angle": 20.0,
+"save_to_file/enabled": true,
+"save_to_file/fallback_path": "res://assets/island/meshes/vegetation/ground_cover/grass_and_wildflowers_09.res",
+"save_to_file/path": "uid://b0cgaj2ht745x"
+},
+"cove_island_Grass and Wildflowers 10": {
+"generate/lightmap_uv": 0,
+"generate/lods": 0,
+"generate/shadow_meshes": 0,
+"lods/normal_merge_angle": 20.0,
+"save_to_file/enabled": true,
+"save_to_file/fallback_path": "res://assets/island/meshes/vegetation/ground_cover/grass_and_wildflowers_10.res",
+"save_to_file/path": "uid://ca0himc5e1il6"
+},
+"cove_island_Grass and Wildflowers 11": {
+"generate/lightmap_uv": 0,
+"generate/lods": 0,
+"generate/shadow_meshes": 0,
+"lods/normal_merge_angle": 20.0,
+"save_to_file/enabled": true,
+"save_to_file/fallback_path": "res://assets/island/meshes/vegetation/ground_cover/grass_and_wildflowers_11.res",
+"save_to_file/path": "uid://xcoc7m3idqnr"
+},
+"cove_island_Grass and Wildflowers 12": {
+"generate/lightmap_uv": 0,
+"generate/lods": 0,
+"generate/shadow_meshes": 0,
+"lods/normal_merge_angle": 20.0,
+"save_to_file/enabled": true,
+"save_to_file/fallback_path": "res://assets/island/meshes/vegetation/ground_cover/grass_and_wildflowers_12.res",
+"save_to_file/path": "uid://bsndas6tutk3m"
+},
+"cove_island_Grass and Wildflowers 13": {
+"generate/lightmap_uv": 0,
+"generate/lods": 0,
+"generate/shadow_meshes": 0,
+"lods/normal_merge_angle": 20.0,
+"save_to_file/enabled": true,
+"save_to_file/fallback_path": "res://assets/island/meshes/vegetation/ground_cover/grass_and_wildflowers_13.res",
+"save_to_file/path": "uid://bxnxa7k874wnj"
+},
+"cove_island_Grass and Wildflowers 14": {
+"generate/lightmap_uv": 0,
+"generate/lods": 0,
+"generate/shadow_meshes": 0,
+"lods/normal_merge_angle": 20.0,
+"save_to_file/enabled": true,
+"save_to_file/fallback_path": "res://assets/island/meshes/vegetation/ground_cover/grass_and_wildflowers_14.res",
+"save_to_file/path": "uid://cxx2ao2mqmd4"
+},
+"cove_island_Grass and Wildflowers 15": {
+"generate/lightmap_uv": 0,
+"generate/lods": 0,
+"generate/shadow_meshes": 0,
+"lods/normal_merge_angle": 20.0,
+"save_to_file/enabled": true,
+"save_to_file/fallback_path": "res://assets/island/meshes/vegetation/ground_cover/grass_and_wildflowers_15.res",
+"save_to_file/path": "uid://c7bayjgqf3nmu"
+},
+"cove_island_Grass and Wildflowers 16": {
+"generate/lightmap_uv": 0,
+"generate/lods": 0,
+"generate/shadow_meshes": 0,
+"lods/normal_merge_angle": 20.0,
+"save_to_file/enabled": true,
+"save_to_file/fallback_path": "res://assets/island/meshes/vegetation/ground_cover/grass_and_wildflowers_16.res",
+"save_to_file/path": "uid://dcjehg8354jyj"
+},
+"cove_island_Mooring Cleat": {
+"generate/lightmap_uv": 0,
+"generate/lods": 0,
+"generate/shadow_meshes": 0,
+"lods/normal_merge_angle": 20.0,
+"save_to_file/enabled": true,
+"save_to_file/fallback_path": "res://assets/island/meshes/port/mooring_cleat.res",
+"save_to_file/path": "uid://cclfh25jkq4qg"
+},
+"cove_island_Sea Stack": {
+"generate/lightmap_uv": 0,
+"generate/lods": 0,
+"generate/shadow_meshes": 0,
+"lods/normal_merge_angle": 20.0,
+"save_to_file/enabled": true,
+"save_to_file/fallback_path": "res://assets/island/meshes/rocks/sea_stack.res",
+"save_to_file/path": "uid://pe4x6sqyx3q5"
+},
+"cove_island_West Cove Wall 01": {
+"generate/lightmap_uv": 0,
+"generate/lods": 0,
+"generate/shadow_meshes": 0,
+"lods/normal_merge_angle": 20.0,
+"save_to_file/enabled": true,
+"save_to_file/fallback_path": "res://assets/island/meshes/terrain/west_cove_wall_01.res",
+"save_to_file/path": "uid://5mryldmtd2v7"
+},
+"cove_island_West Cove Wall 02": {
+"generate/lightmap_uv": 0,
+"generate/lods": 0,
+"generate/shadow_meshes": 0,
+"lods/normal_merge_angle": 20.0,
+"save_to_file/enabled": true,
+"save_to_file/fallback_path": "res://assets/island/meshes/terrain/west_cove_wall_02.res",
+"save_to_file/path": "uid://ca3h73vtbhuf"
+},
+"cove_island_West Headland 01": {
+"generate/lightmap_uv": 0,
+"generate/lods": 0,
+"generate/shadow_meshes": 0,
+"lods/normal_merge_angle": 20.0,
+"save_to_file/enabled": true,
+"save_to_file/fallback_path": "res://assets/island/meshes/terrain/west_headland_01.res",
+"save_to_file/path": "uid://betgrp6ccovnt"
+},
+"cove_island_West Headland 02": {
+"generate/lightmap_uv": 0,
+"generate/lods": 0,
+"generate/shadow_meshes": 0,
+"lods/normal_merge_angle": 20.0,
+"save_to_file/enabled": true,
+"save_to_file/fallback_path": "res://assets/island/meshes/terrain/west_headland_02.res",
+"save_to_file/path": "uid://b0mb1000q6g3"
+},
+"cove_island_West Headland 03": {
+"generate/lightmap_uv": 0,
+"generate/lods": 0,
+"generate/shadow_meshes": 0,
+"lods/normal_merge_angle": 20.0,
+"save_to_file/enabled": true,
+"save_to_file/fallback_path": "res://assets/island/meshes/terrain/west_headland_03.res",
+"save_to_file/path": "uid://dj652oajajekv"
+},
+"cove_island_West Headland 04": {
+"generate/lightmap_uv": 0,
+"generate/lods": 0,
+"generate/shadow_meshes": 0,
+"lods/normal_merge_angle": 20.0,
+"save_to_file/enabled": true,
+"save_to_file/fallback_path": "res://assets/island/meshes/terrain/west_headland_04.res",
+"save_to_file/path": "uid://ct0ks1etg4ryt"
+},
+"cove_island_West Inland Ridge 01": {
+"generate/lightmap_uv": 0,
+"generate/lods": 0,
+"generate/shadow_meshes": 0,
+"lods/normal_merge_angle": 20.0,
+"save_to_file/enabled": true,
+"save_to_file/fallback_path": "res://assets/island/meshes/terrain/west_inland_ridge_01.res",
+"save_to_file/path": "uid://s38ykujcq5hl"
+},
+"cove_island_West Inland Ridge 02": {
+"generate/lightmap_uv": 0,
+"generate/lods": 0,
+"generate/shadow_meshes": 0,
+"lods/normal_merge_angle": 20.0,
+"save_to_file/enabled": true,
+"save_to_file/fallback_path": "res://assets/island/meshes/terrain/west_inland_ridge_02.res",
+"save_to_file/path": "uid://bsvwfmp5i3sqs"
+},
+"cove_island_Windswept Tree": {
+"generate/lightmap_uv": 0,
+"generate/lods": 0,
+"generate/shadow_meshes": 0,
+"lods/normal_merge_angle": 20.0,
+"save_to_file/enabled": true,
+"save_to_file/fallback_path": "res://assets/island/meshes/vegetation/trees/windswept_tree.res",
+"save_to_file/path": "uid://cboj3q542bv3d"
+}
+}
+}
+gltf/naming_version=2
+gltf/embedded_image_handling=1
+gltf/texture_map_mode=1

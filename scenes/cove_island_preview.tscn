@@ -1,0 +1,81 @@
+[gd_scene format=4 uid="uid://53ftx1bvu42d"]
+
+[ext_resource type="PackedScene" uid="uid://wxv00h352p1q" path="res://scenes/main.tscn" id="1_main"]
+[ext_resource type="PackedScene" uid="uid://dlpiguib0clwv" path="res://scenes/cove_island.tscn" id="2_island"]
+[ext_resource type="Shader" uid="uid://chqsex7it3ajv" path="res://shaders/water.gdshader" id="2_xik23"]
+[ext_resource type="Script" uid="uid://crvd2ay8lfxnl" path="res://scripts/wave_zone.gd" id="3_wave_zone"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_xik23"]
+resource_local_to_scene = true
+render_priority = -1
+shader = ExtResource("2_xik23")
+shader_parameter/swell_uv = Vector2(0, 0)
+shader_parameter/wind_wave_uv = Vector2(0, 0)
+shader_parameter/wave_blend = 0.0
+shader_parameter/water_time = 0.0
+shader_parameter/wave_slope_variances = Vector2(0, 0)
+shader_parameter/wave_height_scale = 0.0
+shader_parameter/wave_choppiness = 1.25
+shader_parameter/wave_chop_lengths = Vector2(0, 0)
+shader_parameter/wave_zone_count = 0
+shader_parameter/wave_zone_shapes = PackedVector4Array(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+shader_parameter/wave_zone_strengths = PackedFloat32Array(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+shader_parameter/hold_mask_enabled = false
+shader_parameter/hold_mask_bounds = Vector4(0, 0, 0, 0)
+shader_parameter/world_to_hold = Projection(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1)
+shader_parameter/foam_source_count = 0
+shader_parameter/world_to_foam = PackedFloat32Array(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+shader_parameter/foam_profile_bounds = PackedVector4Array(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+shader_parameter/foam_spans = PackedVector4Array(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+shader_parameter/foam_styles = PackedVector2Array(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+shader_parameter/wake_segment_count = 0
+shader_parameter/wake_bounds = Vector4(0, 0, 0, 0)
+shader_parameter/wake_paths = PackedVector4Array(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+shader_parameter/wake_styles = PackedVector4Array(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+shader_parameter/screen_reflections_enabled = true
+shader_parameter/debug_view = 0
+shader_parameter/deep_color = Color(0.035, 0.23, 0.31, 1)
+shader_parameter/crest_color = Color(0.11, 0.53, 0.51, 1)
+shader_parameter/shallow_color = Color(0.2, 0.84, 0.76, 1)
+shader_parameter/grazing_color = Color(0.47, 0.67, 0.74, 1)
+shader_parameter/sss_color = Color(0.22, 0.92, 0.66, 1)
+shader_parameter/shallow_falloff = 0.45
+shader_parameter/shallow_strength = 0.85
+shader_parameter/sss_strength = 0.8
+shader_parameter/sss_power = 3.5
+shader_parameter/ambient_fill = 0.4
+shader_parameter/surface_roughness = 0.2
+shader_parameter/glint_intensity = 1.4
+shader_parameter/foam_color = Color(0.76, 0.89, 0.86, 1)
+shader_parameter/crest_foam_strength = 0.78
+shader_parameter/foam_edge_softness = 0.1
+shader_parameter/shore_foam_strength = 0.8
+shader_parameter/shore_foam_width = 0.7
+shader_parameter/caustic_strength = 0.4
+shader_parameter/transparency_strength = 1.0
+shader_parameter/see_through_distance = Vector2(20, 45)
+shader_parameter/refraction_strength = 0.65
+shader_parameter/water_absorption = 0.5
+shader_parameter/max_see_through = 12.0
+
+[node name="CoveIslandPreview" unique_id=1640201362 instance=ExtResource("1_main")]
+
+[node name="Water" parent="." index="2" unique_id=1624443671]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -1.875, 0)
+material_override = SubResource("ShaderMaterial_xik23")
+
+[node name="CoveShelter" type="Node3D" parent="Water" index="2" unique_id=1491905143]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 19)
+script = ExtResource("3_wave_zone")
+inner_radius = 55.0
+blend_width = 45.0
+strength = 0.1
+
+[node name="pirate-ship-kit" parent="." index="3" unique_id=51415626]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 11, -3.25, 14.75)
+
+[node name="Player" parent="." index="4" unique_id=564552969]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 5.125, -19)
+
+[node name="CoveIsland" parent="." index="7" unique_id=324104648 instance=ExtResource("2_island")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -1.875, 0)

@@ -1,0 +1,13 @@
+# Shared color palette for all project models, grouped by material.
+# The initial rock and moss swatches were sampled from cove_cliff.vox.
+
+[rock]
+deep_shadow = "#383B3D"
+recess = "#3F4442"
+body = "#484C4C"
+ledge_face = "#60645F"
+edge_highlight = "#75766B"
+
+[moss]
+shade = "#515E35"
+light = "#6F7743"

@@ -19,6 +19,7 @@ ZERO = (0, 0, 0)
 UNIT = ((1, 0, 0), (0, 1, 0), (0, 0, 1))
 ATLAS_SIZE = 128
 SWATCH_SIZE = 8
+QUANTIZATION = "KHR_mesh_quantization"
 RIPPLING_SAILS = {
     f"{mast} Sail{length}"
     for mast in ("Main", "Fore")
@@ -142,14 +143,18 @@ def rotate(rotation, point):
     return tuple(sum(a * b for a, b in zip(row, point)) for row in rotation)
 
 
-def transform_fields(translation, rotation, scale):
+def transform_fields(translation, rotation, scale, mesh_scale=1.0):
     position = tuple(value * scale for value in world_axes(translation))
     if rotation == UNIT:
-        return {"translation": position}
+        fields = {"translation": position}
+        if mesh_scale != 1.0:
+            fields["scale"] = (mesh_scale,) * 3
+        return fields
     # GLTF matrices are stored by column. B maps VOX coordinates to glTF.
     # Convert the rotation to the glTF basis via B * R * B^-1.
     inverse_basis = ((1, 0, 0), (0, 0, 1), (0, -1, 0))
-    columns = [(*world_axes(rotate(rotation, axis)), 0) for axis in inverse_basis]
+    columns = [(*(value * mesh_scale for value in world_axes(rotate(rotation, axis))), 0)
+               for axis in inverse_basis]
     return {"matrix": [value for column in (*columns, (*position, 1)) for value in column]}
 
 
@@ -202,9 +207,10 @@ def palette_png(palette):
 
 
 class Gltf:
-    def __init__(self, path, palette, scale):
+    def __init__(self, path, palette, scale, packed=True):
         self.binary = bytearray()
         self.scale = scale
+        self.packed = packed
         self.mesh_cache = {}
         image_view = self.append_view(palette_png(palette))
         self.doc = {
@@ -217,6 +223,9 @@ class Gltf:
             "materials": [{"name": "Voxel Palette", "pbrMetallicRoughness": {
                 "baseColorTexture": {"index": 0}, "metallicFactor": 0, "roughnessFactor": 0.86}}],
         }
+        if packed:
+            self.doc["extensionsUsed"] = [QUANTIZATION]
+            self.doc["extensionsRequired"] = [QUANTIZATION]
 
     def append_view(self, data):
         view = {"buffer": 0, "byteOffset": len(self.binary), "byteLength": len(data)}
@@ -224,14 +233,16 @@ class Gltf:
         self.binary.extend(bytes(-len(data) % 4))
         return view
 
-    def accessor(self, fmt, component, kind, target, values, **bounds):
+    def accessor(self, fmt, component, kind, target, values, *, stride=None, **fields):
         packed = struct.Struct(fmt)
         view = self.append_view(b"".join(packed.pack(*value) for value in values))
         view["target"] = target
+        if stride is not None:
+            view["byteStride"] = stride
         index = len(self.doc["accessors"])
         self.doc["accessors"].append({
             "bufferView": len(self.doc["bufferViews"]), "componentType": component, "type": kind,
-            "count": len(values), **bounds,
+            "count": view["byteLength"] // packed.size, **fields,
         })
         self.doc["bufferViews"].append(view)
         return index
@@ -243,6 +254,12 @@ class Gltf:
         if key in self.mesh_cache:
             return self.mesh_cache[key]
         size, voxels = model
+        # Half-voxel coordinates preserve grid-aligned pivots. Other offsets
+        # keep float positions so custom pivots are not rounded.
+        pack_positions = self.packed and all(
+            -32767 <= -2 * origin <= 32767 - 2 * dim and (2 * origin).is_integer()
+            for dim, origin in zip(size, map(float, pivot))
+        )
         positions, normals, uvs, indices, vertex_ids = [], [], [], [], {}
         for corners, normal, color, u_axis, v_axis in exposed_quads(voxels, merge_faces):
             row, col = divmod(color - 1, 16)
@@ -251,7 +268,10 @@ class Gltf:
                 vertex = (corner, normal, color)
                 if vertex not in vertex_ids:
                     vertex_ids[vertex] = len(positions)
-                    positions.append(world_axes(tuple((p - origin) * self.scale for p, origin in zip(corner, pivot))))
+                    if pack_positions:
+                        positions.append(world_axes(tuple(int(2 * (p - origin)) for p, origin in zip(corner, pivot))))
+                    else:
+                        positions.append(world_axes(tuple((p - origin) * self.scale for p, origin in zip(corner, pivot))))
                     normals.append(world_axes(normal))
                     # The margin prevents colors bleeding across palette tiles,
                     # and the planar UVs let Godot generate tangents.
@@ -261,22 +281,37 @@ class Gltf:
             a, b, c, d = quad
             indices.extend([(a,), (b,), (c,), (a,), (c,), (d,)])
         columns = list(zip(*positions))
+        bounds = {"min": list(map(min, columns)), "max": list(map(max, columns))}
+        if pack_positions:
+            position = self.accessor("<3h2x", 5122, "VEC3", 34962, positions, stride=8, **bounds)
+        else:
+            position = self.accessor("<3f", 5126, "VEC3", 34962, positions, **bounds)
+
+        if self.packed:
+            normal = self.accessor("<3bx", 5120, "VEC3", 34962,
+                                   ((127 * x, 127 * y, 127 * z) for x, y, z in normals),
+                                   stride=4, normalized=True)
+            uv = self.accessor("<2H", 5123, "VEC2", 34962,
+                               ((round(u * 65535), round(v * 65535)) for u, v in uvs),
+                               normalized=True)
+        else:
+            normal = self.accessor("<3f", 5126, "VEC3", 34962, normals)
+            uv = self.accessor("<2f", 5126, "VEC2", 34962, uvs)
+
         # glTF reserves the maximum integer index as a primitive restart value.
         fmt, index_type = ("<H", 5123) if len(positions) <= 65535 else ("<I", 5125)
         mesh = {"name": name, "primitives": [{
             "indices": self.accessor(fmt, index_type, "SCALAR", 34963, indices),
-            "attributes": {
-                "POSITION": self.accessor("<3f", 5126, "VEC3", 34962, positions,
-                                          min=list(map(min, columns)), max=list(map(max, columns))),
-                "NORMAL": self.accessor("<3f", 5126, "VEC3", 34962, normals),
-                "TEXCOORD_0": self.accessor("<2f", 5126, "VEC2", 34962, uvs),
-            },
+            "attributes": {"POSITION": position, "NORMAL": normal, "TEXCOORD_0": uv},
             "material": 0,
         }]}
+        mesh_scale = self.scale / 2 if pack_positions else 1.0
+        if pack_positions:
+            mesh["extras"] = {"voxel_position_scale": mesh_scale}
         mesh_id = len(self.doc["meshes"])
         self.doc["meshes"].append(mesh)
-        self.mesh_cache[key] = mesh_id
-        return mesh_id
+        self.mesh_cache[key] = (mesh_id, mesh_scale)
+        return mesh_id, mesh_scale
 
     def encode(self, suffix):
         buffer = {"byteLength": len(self.binary)}
@@ -290,9 +325,9 @@ class Gltf:
                 + layout + struct.pack("<I4s", len(self.binary), b"BIN\0") + self.binary)
 
 
-def export(source, output, pivots, scale):
+def export(source, output, pivots, scale, packed=True):
     models, scene, hidden_layers, palette = read_vox(source)
-    gltf = Gltf(source, palette, scale)
+    gltf = Gltf(source, palette, scale, packed)
     nodes = gltf.doc["nodes"]
     used_pivots = set()
 
@@ -310,8 +345,8 @@ def export(source, output, pivots, scale):
         # amount in its parent frame, keeping the visible placement intact.
         pivot = tuple(dim // 2 + delta for dim, delta in zip(size, offset))
         position = tuple(a + b for a, b in zip(translation, rotate(rotation, offset)))
-        mesh = gltf.add_mesh(name, model_id, models[model_id], pivot)
-        nodes.append({"name": name, "mesh": mesh, **transform_fields(position, rotation, scale)})
+        mesh, mesh_scale = gltf.add_mesh(name, model_id, models[model_id], pivot)
+        nodes.append({"name": name, "mesh": mesh, **transform_fields(position, rotation, scale, mesh_scale)})
         return [len(nodes) - 1]
 
     def visit(node_id):
@@ -359,6 +394,8 @@ def main():
     parser.add_argument("source", type=Path, help="MagicaVoxel .vox scene")
     parser.add_argument("-o", "--output", type=Path, help="Single .glb or embedded .gltf file (default: <input-stem>-export.glb)")
     parser.add_argument("--scale", type=float, default=0.25, help="Meters per voxel (default: 0.25)")
+    parser.add_argument("--unpacked", action="store_true",
+                        help="Use float vertices for importers without KHR_mesh_quantization support")
     args = parser.parse_args()
     output = args.output or args.source.with_name(args.source.stem + "-export.glb")
     if output.suffix.lower() not in {".glb", ".gltf"}:
@@ -376,7 +413,7 @@ def main():
             for offset in pivots.values()
         ):
             raise ValueError("The pivot file must map object names to finite [x, y, z] offsets")
-        export(args.source, output, pivots, args.scale)
+        export(args.source, output, pivots, args.scale, packed=not args.unpacked)
     except (OSError, ValueError, KeyError, struct.error) as error:
         parser.exit(1, f"Export failed: {error}\n")
 

@@ -1,0 +1,15 @@
+[remap]
+
+importer="voxel_tool.vox"
+type="Mesh"
+uid="uid://bq2es7jlgrh8n"
+path="res://.godot/imported/pirate-ship-kit.vox-a9f93b18d105e7682ddbed98918379f2.mesh"
+
+[deps]
+
+source_file="res://assets/ship/pirate-ship-kit.vox"
+dest_files=["res://.godot/imported/pirate-ship-kit.vox-a9f93b18d105e7682ddbed98918379f2.mesh"]
+
+[params]
+
+frame=0
